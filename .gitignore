@@ -8,3 +8,8 @@ MineRTL/
 mchprs_fork/
 mchprs_fork_data/
 headless_bin*/
+
+# build caches and scratch output
+build/macro_cache/
+bot/screenshots/
+*.log

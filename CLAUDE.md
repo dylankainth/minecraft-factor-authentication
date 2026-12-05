@@ -34,7 +34,24 @@ fast and deterministically via `mchprs_headless`'s `expect` against the real com
 across two full RFC vectors), then reconfirmed live. A live-measured "compute time" turned out to be
 unreliable (dominated by WorldEdit command-retry latency under degraded server conditions, not actual
 redstone ticking) — the honest timing number is headless: all 10 RFC vectors in 16.4s total via Redpiler.
-See docs/next_steps.md for remaining rough edges if picking this back up.)
+2026-12-04/05: a human finally looked at the display in game and it was unreadable. **The real bug was
+output polarity:** MineRTL's 3x3 lamp tile is active-LOW ("The lamps light while the signal is low", per
+`_lamp_tile`'s docstring in `MineRTL/minecraft_v/placement_engine/builder.py`) while `main.v`'s `seven_seg()`
+was the ordinary active-HIGH table, with nothing inverting between them -- so the wall showed a photographic
+NEGATIVE of every digit. It survived weeks of "passing" tests because the bot readers carried INVERTED
+`DIGIT_FROM_SEG` tables that exactly cancelled the hardware bug: every automated check reported
+`display=755224` while the wall showed its complement. The test was compensating for the bug, not catching
+it -- and seg bits had only ever been asserted on 2 of the 10 RFC vectors. Fixed in `main.v` via
+`seven_seg_n()` (complement constants) with the seg outputs REGISTERED; both details are load-bearing, since
+`~seven_seg(...)` routes but yields a reproducibly wrong `seg5[5]` (confirmed on the interpreted backend too,
+so a real circuit fault), and complement-constants-assigned-combinationally makes yosys merge an output onto
+a deep internal net so routing fails outright. Costs ~28% speed (critical path 1018 -> 1302 ticks, 6161 ->
+9560 cells); all settle/wait constants were raised to match -- **with the old `settle 200000` the correct
+build reports `done=0` and 267 failures, which looks exactly like a logic regression but is just too short a
+wait.** Now verified on all 10 RFC vectors with full seg checks (done + 20 code bits + 42 seg bits each,
+0 failures). Also note `server.json` and the build geometry are BUILD-SPECIFIC and must be regenerated after
+any re-synthesis, or `/lever` dies with "No server file with levers is loaded". See docs/next_steps.md --
+**read it before touching this display again**; it has the rebuild recipe and the two dead ends in full.
 
 Files in this repo (commit them as-is):
 

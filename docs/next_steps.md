@@ -4,7 +4,162 @@ Where this session left off, and what's queued up next. See `README.md` for the 
 `docs/handoff-live-verification-2026-11-19.md` / `docs/handoff-optimization-2026-11-19.md` for the detailed
 debugging trail behind each of these.
 
-## Seven-segment display: done (2026-11-23/24 session close)
+## Seven-segment display: the REAL bug was output polarity (2026-12-05, later session)
+
+**This section supersedes the two below it.** They describe a cosmetic backdrop fix and a false lead about
+"decorative satellite lamps", neither of which was the reason the wall was unreadable. A human finally
+looked at the display and said the pattern was meaningless; it was.
+
+### The bug
+
+**MineRTL's 3×3 lamp tile is active-LOW.** `_lamp_tile`'s own docstring in
+`MineRTL/minecraft_v/placement_engine/builder.py` says it outright: *"The lamps light while the signal is
+low."* `main.v`'s `seven_seg()` was the ordinary active-HIGH (common-cathode) table. Nothing inverted
+between them, so **every lamp that should have been dark was lit and vice versa — the wall displayed a
+photographic negative of every digit.**
+
+Worked example, from the live read: digit 7 should be segments a,b,c. The pins reported `0001111`, i.e.
+d,e,f,g lit and a,b,c dark — the exact complement. Same for every other digit.
+
+### Why it survived weeks of "passing" verification
+
+The bot readers carried **inverted** `DIGIT_FROM_SEG` tables, commented as "the output driver is
+active-low". That inversion exactly cancelled the hardware bug, so every automated check happily reported
+`display=755224` while the physical wall showed the negative. **The test was compensating for the bug
+instead of catching it.** Every `display=755224` result in this project's history before this fix was
+measuring the inverse and calling it correct.
+
+Compounding it: seg bits had only ever been asserted on **two** RFC vectors (counter 0 and 1). This session
+added `bot/totp_headless_all10_seg.txt` — all 10 vectors × (done + 20 code bits + 42 seg bits).
+
+### The fix, and two failed attempts worth not repeating
+
+`main.v` now has `seven_seg_n()` returning the **complement** constants, and the seg outputs are
+**registered**. Both details are load-bearing; the obvious simpler forms are broken:
+
+1. **`assign segN = ~seven_seg(digitN)`** — routes fine, but makes yosys emit a layer of 42 trailing
+   `$_NOT_` cells, and that shape produced a *reproducible wrong value on `seg5[5]`* (the lamp computed
+   `d[1] & d[0]` instead of segment b; 5 of 10 vectors failed, always only that pin). Confirmed on **both**
+   the Redpiler and the interpreted `redstone` backends, so a genuine circuit fault, not a Redpiler bug —
+   while the identical RTL simulated correctly on all 10 vectors in iverilog.
+2. **Complement constants assigned combinationally** — yosys then *merges* an output bit onto an existing
+   deep internal net (`seg5[4]` became `net_97`), leaving the pin with no local driver. Place-and-route
+   then **fails outright and deterministically** (3/3 attempts, identical error).
+3. **Registered outputs (what shipped)** — a flip-flop per bit forces a dedicated driver cell at each
+   output pin, so neither the merge nor the stray-inverter case can occur. Routed first try, 0 failed /
+   0 verify, and passes all 10 vectors with full seg checks.
+
+### The cost, and the trap it sets
+
+Registering grew the design **6161 → 9560 cells** and the critical path **1018 → 1302 ticks**, so a code
+now needs ~262k ticks instead of ~205k — the circuit is **~28% slower per code**.
+
+**This is a trap for the next person.** With the old `settle 200000`, the correct v6 build reported `done=0`
+on all 10 vectors and **267 failures** — indistinguishable from a catastrophic logic regression. It was
+purely an insufficient settle. All headless scripts were raised to `settle 450000` and
+`totp_live_nopoll.js`'s default wait to 320s. `bot/totp_headless_all10_seg_OLD.txt` is deliberately left at
+`200000` with inverted expectations: it is the **pre-fix regression baseline** (the old committed build
+passes it 0/10 failures), so don't "fix" it.
+
+### Rebuild recipe (this build is NOT reproducible from the old notes)
+
+```
+# 1. simulate
+cd MineRTL_designs/totp_core_tb && iverilog -o sim tb_main.v main.v && ./sim
+# 2. fresh netlist + matched litematic & pins IN ONE STEP (see caveat below)
+#    scratchpad/build_v6.sh does exactly this
+# 3. bot/pins.txt
+python3 scripts_build_seg_pins.py <artifacts_pins_dir> <artifacts_pins_dir>/pin_targets_placed.json
+# 4. server.json -- BUILD SPECIFIC, regenerate or /lever silently dies
+python3 scripts_make_server_json.py build/totp_core.litematic bot/pins.txt build/totp_core.server.json
+```
+
+**Caveat that cost real time:** `synth.sh` and `scripts/build_with_pins.py` each run their *own*
+place-and-route, producing **different litematics from the same netlist** (confirmed by md5). Pins from one
+do not necessarily describe the other. Use `build_with_pins.py` for both the deployed litematic and the
+pins so they are guaranteed consistent. (Top-level I/O placement happened to be stable across runs here,
+but internal routing was not — don't rely on it.)
+
+**`server.json` is build-specific.** Deploying a new litematic without regenerating it gives
+`No server file with levers is loaded` and no inputs can be driven at all. It must also be newer than the
+litematic on disk.
+
+**Geometry moves between builds.** v6 is 262×295×627, so `/load -c` anchors it at
+`plot_min + (PLOT_BLOCK_WIDTH - size)/2` = **(381, 8, 198)** (confirmed live). Note the display's world *x*
+span barely changed (MineRTL centres the pin targets) while *z* moved 250 → 198 — stale hardcoded
+coordinates therefore point at empty air in a way that is easy to misread as "the build is broken".
+
+## Superseded: backdrop fix and the satellite-lamp false lead (2026-12-05, earlier)
+
+**Done, re-verified headless + live on a fresh reload.** This went through a wrong turn worth recording in
+full, because the wrong turn itself produced the misleading symptom that looked like a second bug.
+
+**What actually needed fixing:** only the exposed-wiring issue. Each segment is a 3×3 `_lamp_tile`
+(`MineRTL/schematics/display_tile.litematic`) with real routing (quartz, repeaters, wall torches, redstone
+wire) extending ~7 blocks behind the lamp face. Because segments/digits have gaps between them (inherent to
+a 7-segment shape), that routing was visible sideways through the gaps from most viewing angles — this is
+what the user first saw as illegible. **Fix:** every `air` cell in the box spanning all 42 tiles' footprints
++1 margin (world `x:510–570, y:7–24, z:250–257`, `FIRST_POS=(394,8,250)` — itself deterministically derivable
+from `mchprs_fork/crates/core/src/plot/watch.rs`'s `first_pos` formula: `plot_min + (PLOT_BLOCK_WIDTH -
+size)/2`, no reload/trial-and-error needed) got set to `black_concrete`, both live (`bot/totp_box_display.js`,
+`//replace air` — safe, only touches blocks matching the air mask) and baked directly into the committed
+`build/totp_core.litematic` with `litemapy` (6,364 cells — more than the live version's 2,908 because the
+live box additionally covered world `y=7`, one row below the litematic's own floor; not a correctness
+difference, both only ever touch pre-existing `air`). **Nothing else needed to change.**
+
+**The wrong turn (now reverted, worth remembering as the actual lesson here):** each tile's 9 front-face
+lamps were misdiagnosed as "8 decorative satellites frozen `lit=true` forever, only the center really wired"
+— based on the fixture's static palette showing all 9 as `lit=true` and an assumption that only one could be
+real. That assumption was never actually tested (nothing had checked whether the satellites respond to a
+live signal change, only whether the center did). Acting on it — twice: first setting the 8 non-center lamps
+to default `lit=false`, then (after a live read showed an inconsistent 2-lit-out-of-9 pattern that looked
+like confirmation) converting them to inert `black_concrete` entirely — was wrong both times. **The real
+cause of that inconsistent pattern: my own earlier live `/setblock`/`/fill` commands, run against an
+already-Redpiler-compiled, actively-running circuit, had directly overwritten some of the tile's real lamp
+blocks out of band. Redpiler's compiled graph still owned those cells and kept periodically re-syncing some
+of them to their true computed value while others stayed stuck at whatever I'd force-set — producing exactly
+the inconsistent partial-lit pattern that looked like a "genuine wiring bug" under a headless full-tile probe
+I ran mid-investigation.** Conclusive proof, found by running that same full-tile probe against the
+*original, never-live-patched* `build/totp_core.litematic` for two different counters: **every one of the 42
+tiles' 9 lamps moves together, perfectly consistently, matching the correct bit both times — zero wiring
+bugs.** The tile was always a genuine, correctly-wired 9-lamp bar; it was never "1 real + 8 decorative."
+
+**How this was caught:** `headless`'s `Pin.pos` is used as a raw world cell with **zero offset** (confirmed
+directly in `mchprs_fork/crates/headless/src/lib.rs`: `let cell = BASE + pin.pos;`, no `+1,+1` adjustment) —
+it reads the tile's bottom-left lamp (local `(0,1,0)`), not the center the live bot's `outputPos()` reads
+(local `(1,2,0)`, via its own explicit `+1,+1`). Both independently gave correct RFC-matching reads across
+every prior verification run, which only makes sense if **both** cells (and, it turned out, every other cell
+in the tile) are genuinely, correctly driven — a fact that had been sitting in plain sight across two
+different verification methods for weeks without anyone (including past sessions of this project) noticing
+the implied contradiction with "only 1 of 9 is wired."
+
+**Recovery, in order:** restored `build/totp_core.litematic` from `git show HEAD:...` (the last commit
+touching it, `2df40e3`, predates all of today's edits) and `MineRTL/schematics/display_tile.litematic` by
+hand (not git-tracked — no backup existed, reconstructed from this session's own first inspection dump: all
+8 non-center cells back to `redstone_lamp[lit=true]`). Verified the restored build's full-tile consistency
+(42 tiles × 2 counters, 0 inconsistencies) before touching anything else. Reapplied *only* the legitimate
+black-concrete enclosure fix to the clean file. Redeployed (`mchprs_fork_data/schems/totp_core.litematic` —
+**this fork loads `.litematic` natively**, the `scripts_litematic_to_schem.py` → `.schem` pipeline is
+unnecessary for `mchprs_fork`, only needed for the plain `mchprs/` build), confirmed no player connected
+first (`/load -c` disconnects everyone if run while someone's in the plot — always check join/leave logs
+before reloading), reloaded fresh via `bot/totp_live_nopoll.js 0 755224 150`. Result: `done=true`,
+`code=755224`, `display=755224`, exact match, on a completely fresh reload. `mchprs_headless` against
+`bot/totp_headless_seg_full.txt` (counter=0, all 20 code bits + all 42 seg bits): **0 failures**.
+
+**Net result:** every segment is a genuine, correctly-wired 9-lamp bar (better than the "single pixel per
+segment" design that was planned at one point under the wrong diagnosis — no redesign was ever actually
+needed), now with the internal wiring hidden behind black concrete so only the bars themselves are visible.
+
+**The actual lesson, worth remembering for any future live debugging on a Redpiler-compiled circuit:**
+**never issue raw `/setblock`/`/fill` against cells that are part of an already-compiled, actively-running
+circuit's own component graph** — Redpiler owns those cells and will periodically re-sync them to its
+internal model, and a partial/inconsistent-looking live read that results from this collision is easy to
+mistake for a genuine circuit bug. If a live read looks inconsistent in a way that might be a real bug,
+**check it against a freshly-pasted, never-manually-touched copy of the schematic in headless before
+concluding it's a hardware bug** — this session had the tool to do this and used it, just one investigation
+too late.
+
+## Seven-segment display: logic confirmed done, display legibility superseded above (2026-11-23/24 session close)
 
 Added a real seven-segment display (`seg0`-`seg5` ports in `main.v`); see README's "Seven-segment display"
 section for the full writeup. **Fully confirmed, live, in-game, on this exact build:** `code=755224` and

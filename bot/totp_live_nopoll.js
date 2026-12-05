@@ -13,7 +13,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const bot = mineflayer.createBot({
   host: process.env.MC_HOST || "mchprs_fork_server",
   port: parseInt(process.env.MC_PORT || "25565", 10),
-  username: "totp_nopoll",
+  username: `totp_nopoll_${Math.floor(Math.random() * 100000)}`,
   version: "1.20.4",
   auth: "offline",
   checkTimeoutInterval: 120000,
@@ -52,7 +52,12 @@ function loadPinsRaw() {
 
 const COUNTER = parseInt(process.argv[2] || "0", 10);
 const EXPECT = parseInt(process.argv[3] || "755224", 10);
-const WAIT_SECONDS = parseInt(process.argv[4] || "120", 10);
+// Default raised from 120s for the v6 build (registered seg outputs): its
+// critical path is 1302 ticks vs the old 1018, so a code needs ~262k ticks
+// rather than ~205k. Too short a wait leaves `done` low, which reads as a
+// logic failure rather than "not finished yet" -- that exact confusion made
+// a correct build look catastrophically broken during the polarity fix.
+const WAIT_SECONDS = parseInt(process.argv[4] || "320", 10);
 
 bot.once("login", async () => {
   console.log("[login] ok");
@@ -67,7 +72,7 @@ bot.once("login", async () => {
 
   console.log("[load] /load totp_core.litematic -c");
   bot.chat("/load totp_core.litematic -c");
-  const loadMsg = await waitForChatMatch(/Reloaded .* at (-?\d+), (-?\d+), (-?\d+)/, 60000);
+  const loadMsg = await waitForChatMatch(/Reloaded .* at (-?\d+), (-?\d+), (-?\d+)/, 180000);
   const firstPos = new Vec3(parseInt(loadMsg[1], 10), parseInt(loadMsg[2], 10), parseInt(loadMsg[3], 10));
   console.log(`[load] first_pos = ${firstPos}`);
 
@@ -132,13 +137,14 @@ bot.once("login", async () => {
     return (await countAt(pos, "minecraft:redstone_lamp")) === 0;
   }
 
+  // Plain (non-inverted) seven_seg() patterns from main.v. main.v now
+  // applies the ~ itself (its seg* ports are active-low, to drive
+  // MineRTL's active-low lamp tiles), so readers must NOT invert again.
+  // An inverted table here is exactly what previously made these scripts
+  // report the right code while the physical wall showed a negative of it.
   const DIGIT_FROM_SEG = {
-    // Inverted relative to seven_seg()'s logical bits in main.v -- the
-    // output driver is active-low (confirmed via mchprs_headless `expect`
-    // against the real compiled circuit: the observed signal is exactly
-    // NOT(seven_seg(digit)) for every one of the 10 RFC vectors).
-    "0000001": 0, "1001111": 1, "0010010": 2, "0000110": 3, "1001100": 4,
-    "0100100": 5, "0100000": 6, "0001111": 7, "0000000": 8, "0000100": 9,
+    "1111110": 0, "0110000": 1, "1101101": 2, "1111001": 3, "0110011": 4,
+    "1011011": 5, "1011111": 6, "1110000": 7, "1111111": 8, "1111011": 9,
   };
 
   // Retry the whole done-check + read if done isn't lit yet -- the circuit

@@ -1,6 +1,10 @@
+# settle 450000: the v6 build (registered seg outputs) has a critical path
+# of 1302 ticks vs the old build's 1018, so ~201 cycles need ~262k ticks.
+# The old 200000 left `done` low and looked exactly like a logic failure.
 # counter=0, expect code=755224 -> digits 7,5,5,2,2,4 (seg5..seg0)
-# seg values are INVERTED relative to main.v's seven_seg() logical bits
-# (active-low output driver, confirmed this session).
+# seg bits are the PLAIN seven_seg() patterns: main.v applies the ~
+# itself (seg* ports are active-low for MineRTL's active-low lamp
+# tiles), so what the pins read back is the non-inverted pattern.
 set rst 1
 settle 2000
 set rst 0
@@ -39,7 +43,7 @@ set counter[30] 0
 set counter[31] 0
 settle 2000
 set start 1
-settle 200000
+settle 450000
 expect done 1
 expect code[0] 0
 expect code[1] 0
@@ -61,52 +65,52 @@ expect code[16] 1
 expect code[17] 1
 expect code[18] 0
 expect code[19] 1
-# seg5 = digit 7, NOT(1110000) = 0001111
-expect seg5[6] 0
-expect seg5[5] 0
-expect seg5[4] 0
-expect seg5[3] 1
-expect seg5[2] 1
-expect seg5[1] 1
-expect seg5[0] 1
-# seg4 = digit 5, NOT(1011011) = 0100100
-expect seg4[6] 0
-expect seg4[5] 1
-expect seg4[4] 0
-expect seg4[3] 0
-expect seg4[2] 1
-expect seg4[1] 0
-expect seg4[0] 0
-# seg3 = digit 5, NOT(1011011) = 0100100
-expect seg3[6] 0
-expect seg3[5] 1
-expect seg3[4] 0
-expect seg3[3] 0
-expect seg3[2] 1
-expect seg3[1] 0
-expect seg3[0] 0
-# seg2 = digit 2, NOT(1101101) = 0010010
-expect seg2[6] 0
-expect seg2[5] 0
-expect seg2[4] 1
-expect seg2[3] 0
-expect seg2[2] 0
-expect seg2[1] 1
-expect seg2[0] 0
-# seg1 = digit 2, NOT(1101101) = 0010010
-expect seg1[6] 0
-expect seg1[5] 0
-expect seg1[4] 1
-expect seg1[3] 0
-expect seg1[2] 0
-expect seg1[1] 1
-expect seg1[0] 0
-# seg0 = digit 4, NOT(0110011) = 1001100
-expect seg0[6] 1
-expect seg0[5] 0
-expect seg0[4] 0
-expect seg0[3] 1
-expect seg0[2] 1
-expect seg0[1] 0
-expect seg0[0] 0
+# seg5 = digit 7, seven_seg = 1110000
+expect seg5[6] 1
+expect seg5[5] 1
+expect seg5[4] 1
+expect seg5[3] 0
+expect seg5[2] 0
+expect seg5[1] 0
+expect seg5[0] 0
+# seg4 = digit 5, seven_seg = 1011011
+expect seg4[6] 1
+expect seg4[5] 0
+expect seg4[4] 1
+expect seg4[3] 1
+expect seg4[2] 0
+expect seg4[1] 1
+expect seg4[0] 1
+# seg3 = digit 5, seven_seg = 1011011
+expect seg3[6] 1
+expect seg3[5] 0
+expect seg3[4] 1
+expect seg3[3] 1
+expect seg3[2] 0
+expect seg3[1] 1
+expect seg3[0] 1
+# seg2 = digit 2, seven_seg = 1101101
+expect seg2[6] 1
+expect seg2[5] 1
+expect seg2[4] 0
+expect seg2[3] 1
+expect seg2[2] 1
+expect seg2[1] 0
+expect seg2[0] 1
+# seg1 = digit 2, seven_seg = 1101101
+expect seg1[6] 1
+expect seg1[5] 1
+expect seg1[4] 0
+expect seg1[3] 1
+expect seg1[2] 1
+expect seg1[1] 0
+expect seg1[0] 1
+# seg0 = digit 4, seven_seg = 0110011
+expect seg0[6] 0
+expect seg0[5] 1
+expect seg0[4] 1
+expect seg0[3] 0
+expect seg0[2] 0
+expect seg0[1] 1
+expect seg0[0] 1
 print final

@@ -45,15 +45,25 @@ module tb_main;
             start = 0;
             wait (done == 1);
             @(posedge clk);
+            // seg* are registered in main.v (see the comment there), so they
+            // lag code_r by a clock. Take one more edge before sampling them
+            // -- without it this reads the previous cycle's digits.
+            @(posedge clk);
             if (code !== expect_code) begin
                 $display("FAIL counter=%0d expected=%0d got=%0d", ctr, expect_code, code);
                 fails = fails + 1;
-            end else if (seg0 !== expected_seg(expect_code % 10) ||
-                         seg1 !== expected_seg((expect_code / 10) % 10) ||
-                         seg2 !== expected_seg((expect_code / 100) % 10) ||
-                         seg3 !== expected_seg((expect_code / 1000) % 10) ||
-                         seg4 !== expected_seg((expect_code / 10000) % 10) ||
-                         seg5 !== expected_seg((expect_code / 100000) % 10)) begin
+            // ~expected_seg: the seg* ports are active-LOW, to match
+            // MineRTL's active-low 3x3 lamp tile ("The lamps light while the
+            // signal is low"). See the comment on the assign block in
+            // main.v. expected_seg() itself stays active-high (the real
+            // logical digit pattern); the inversion lives here and in
+            // main.v's assigns only.
+            end else if (seg0 !== ~expected_seg(expect_code % 10) ||
+                         seg1 !== ~expected_seg((expect_code / 10) % 10) ||
+                         seg2 !== ~expected_seg((expect_code / 100) % 10) ||
+                         seg3 !== ~expected_seg((expect_code / 1000) % 10) ||
+                         seg4 !== ~expected_seg((expect_code / 10000) % 10) ||
+                         seg5 !== ~expected_seg((expect_code / 100000) % 10)) begin
                 $display("FAIL counter=%0d code=%0d but seven-seg digits wrong: seg5..0=%b %b %b %b %b %b",
                          ctr, code, seg5, seg4, seg3, seg2, seg1, seg0);
                 fails = fails + 1;

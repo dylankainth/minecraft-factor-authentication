@@ -187,31 +187,84 @@ module main(
     wire [3:0] digit4 = (code_r / 10000) % 10;
     wire [3:0] digit5 = (code_r / 100000) % 10;
 
-    // seg[6:0] = abcdefg, common cathode active high (same convention as
-    // MineRTL's own examples/sevenseg/sevenseg.v).
-    function [6:0] seven_seg;
+    // seg[6:0] = abcdefg, ACTIVE LOW -- a 0 bit lights that segment.
+    //
+    // MineRTL's 3x3 lamp tile (_lamp_tile in
+    // minecraft_v/placement_engine/builder.py) is active-low; its own
+    // docstring says "The lamps light while the signal is low." Driving it
+    // with the usual active-high (common cathode) table lights exactly the
+    // segments that should be dark, so the wall renders a photographic
+    // negative of every digit. That was a real bug, fixed here.
+    //
+    // The constants below are therefore the bitwise complement of the
+    // standard table. They are written out as literal complements rather
+    // than as `~seven_seg(d)` on the assigns: an inverting expression there
+    // makes yosys emit a layer of 42 trailing $_NOT_ cells between the
+    // decode logic and the output pins, and that shape produced a
+    // reproducible wrong value on seg5[5] (verified across two independent
+    // place-and-route runs off the same netlist, while the equivalent RTL
+    // simulated correctly on all 10 RFC vectors). Folding the inversion
+    // into the constants keeps the netlist the same shape as the
+    // known-good pre-inversion build -- decode straight into the pin, no
+    // extra inverter layer.
+    function [6:0] seven_seg_n;
         input [3:0] d;
         begin
             case (d)
-                4'd0: seven_seg = 7'b1111110;
-                4'd1: seven_seg = 7'b0110000;
-                4'd2: seven_seg = 7'b1101101;
-                4'd3: seven_seg = 7'b1111001;
-                4'd4: seven_seg = 7'b0110011;
-                4'd5: seven_seg = 7'b1011011;
-                4'd6: seven_seg = 7'b1011111;
-                4'd7: seven_seg = 7'b1110000;
-                4'd8: seven_seg = 7'b1111111;
-                4'd9: seven_seg = 7'b1111011;
-                default: seven_seg = 7'b0000000;
+                4'd0: seven_seg_n = 7'b0000001;
+                4'd1: seven_seg_n = 7'b1001111;
+                4'd2: seven_seg_n = 7'b0010010;
+                4'd3: seven_seg_n = 7'b0000110;
+                4'd4: seven_seg_n = 7'b1001100;
+                4'd5: seven_seg_n = 7'b0100100;
+                4'd6: seven_seg_n = 7'b0100000;
+                4'd7: seven_seg_n = 7'b0001111;
+                4'd8: seven_seg_n = 7'b0000000;
+                4'd9: seven_seg_n = 7'b0000100;
+                default: seven_seg_n = 7'b1111111;
             endcase
         end
     endfunction
 
-    assign seg0 = seven_seg(digit0);
-    assign seg1 = seven_seg(digit1);
-    assign seg2 = seven_seg(digit2);
-    assign seg3 = seven_seg(digit3);
-    assign seg4 = seven_seg(digit4);
-    assign seg5 = seven_seg(digit5);
+    // The seg outputs are REGISTERED, not driven combinationally. This is
+    // deliberate and load-bearing for the physical build, not a style
+    // choice -- both combinational forms failed in place-and-route:
+    //
+    //   * `assign segN = ~seven_seg(digitN)` makes yosys emit a layer of 42
+    //     trailing $_NOT_ cells. That routes, but produced a reproducible
+    //     wrong value on seg5[5] (confirmed on BOTH the Redpiler and the
+    //     interpreted redstone backends, so a real circuit fault, not a
+    //     Redpiler bug), while the same RTL simulated correctly.
+    //   * folding the inversion into the constants and assigning directly
+    //     lets yosys merge an output bit onto an existing deep internal net
+    //     (seg5[4] became net_97), leaving the pin with no local driver --
+    //     routing then fails outright, deterministically.
+    //
+    // A flip-flop per bit forces a dedicated driver cell next to each
+    // output pin, so neither the merge nor the stray-inverter case can
+    // happen. Costs 42 flip-flops. The outputs simply lag code_r by one
+    // clock, which is irrelevant: they are only read long after `done`.
+    reg [6:0] seg0_r, seg1_r, seg2_r, seg3_r, seg4_r, seg5_r;
+    always @(posedge clk) begin
+        seg0_r <= seven_seg_n(digit0);
+        seg1_r <= seven_seg_n(digit1);
+        seg2_r <= seven_seg_n(digit2);
+        seg3_r <= seven_seg_n(digit3);
+        seg4_r <= seven_seg_n(digit4);
+        seg5_r <= seven_seg_n(digit5);
+    end
+
+    // NOTE on readers: a lamp is LIT where the seg bit is 0. Anything
+    // decoding these pins by lamp-lit state (bot/*.js DIGIT_FROM_SEG,
+    // headless `expect` scripts) therefore sees the ordinary active-high
+    // pattern and must NOT invert again. Those readers previously carried
+    // inverted tables to compensate for the polarity bug fixed here, which
+    // is why every automated check reported the right code while the wall
+    // itself showed the negative -- keep them in lockstep with this file.
+    assign seg0 = seg0_r;
+    assign seg1 = seg1_r;
+    assign seg2 = seg2_r;
+    assign seg3 = seg3_r;
+    assign seg4 = seg4_r;
+    assign seg5 = seg5_r;
 endmodule

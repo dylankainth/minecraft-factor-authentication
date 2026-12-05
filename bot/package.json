@@ -6,6 +6,7 @@
   "dependencies": {
     "canvas": "^2.11.2",
     "mineflayer": "^4.22.0",
+    "playwright": "^1.47.0",
     "prismarine-viewer": "^1.33.0",
     "vec3": "^0.1.8"
   }

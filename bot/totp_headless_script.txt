@@ -1,7 +1,10 @@
+# settle 450000: the v6 build (registered seg outputs) has a critical path
+# of 1302 ticks vs the old build's 1018, so ~201 cycles need ~262k ticks.
+# The old 200000 left `done` low and looked exactly like a logic failure.
 # TOTP core, counter=0, expect RFC 4226 code 755224
 pulse rst 10
 set start 1
-settle 200000
+settle 450000
 print status
 expect done 1
 expect code[0] 0
