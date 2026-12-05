@@ -53,6 +53,25 @@ wait.** Now verified on all 10 RFC vectors with full seg checks (done + 20 code 
 any re-synthesis, or `/lever` dies with "No server file with levers is loaded". See docs/next_steps.md --
 **read it before touching this display again**; it has the rebuild recipe and the two dead ends in full.
 
+2026-12-05 (later): the wall was reading BACK TO FRONT, and the cause is worth knowing before touching
+the display again. `/load` places the build so the viewer faces **+z**, and in Minecraft facing south
+puts east (**+x**) on your **LEFT** -- so higher x draws further left. `pin_targets.json` puts seg5 at
+the lowest x, which put the most significant digit on the RIGHT, and the same rendering also MIRRORS
+EVERY GLYPH internally (segment b, upper-right, sits at a higher x than f). That second part matters:
+`mirror(seven_seg(2))` is byte-identical to `seven_seg(5)`, so 2s and 5s render as each other. No
+automated check could see any of this -- bots read pins BY NAME and never care where a pin physically
+sits; a human looking at the wall is what caught it. **Fixed in LOGIC, not coordinates:** `main.v` has
+`mirror_seg()` and maps port seg0 = leftmost column = digit5 ... seg5 = rightmost = digit0. Flipping the
+x coordinates instead looks equivalent but changes which net must reach which cell and makes
+place-and-route FAIL outright (proven: seg3 could not reach its new column). So the seg* ports are now
+PHYSICAL, not logical -- port segN is the Nth column from the left, carrying a mirrored glyph, and
+readers use a mirrored table reading seg0..seg5 left to right. Also attempted and ABANDONED: a one-hot
+decimal readout (6 columns x 10 lamps). Three builds each had 3-4 of 60 lamps stuck, different ones each
+time, while MineRTL reported "0 failed / 0 verify" every time -- its verify does NOT catch dead output
+lamps, so always assert every lamp on every vector. (A ROM-macro theory for those stuck lamps was
+disproven: a gates-only rebuild still failed.) 42 output targets verifies clean; 60 does not. See
+docs/next_steps.md's top section for the full writeup including the tile routing-lane rule.
+
 Files in this repo (commit them as-is):
 
 - `ref.py`: from-scratch SHA-1, HMAC-SHA1, HOTP/TOTP. Passes the RFC 4226 vectors (10) and RFC 6238 SHA-1 vectors (6), and matches `hashlib`/`hmac` on edge-length messages and keys.

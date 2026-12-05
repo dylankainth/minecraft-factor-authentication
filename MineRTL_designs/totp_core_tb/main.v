@@ -244,20 +244,47 @@ module main(
     // output pin, so neither the merge nor the stray-inverter case can
     // happen. Costs 42 flip-flops. The outputs simply lag code_r by one
     // clock, which is irrelevant: they are only read long after `done`.
+    // ---- PHYSICAL COLUMN MAPPING (fixes the wall reading back to front) ----
+    //
+    // The viewer stands at lower z facing +z, and in Minecraft facing south
+    // (+z) puts east (+x) on your LEFT -- so a HIGHER x renders FURTHER LEFT.
+    // pin_targets.json puts seg5 at the lowest x and seg0 at the highest, so
+    // the most significant digit drew on the RIGHT. The same +x-is-left
+    // rendering also mirrors each glyph internally, since segment b (the
+    // upper-right bar) sits at a higher x than f (upper-left).
+    //
+    // Both are fixed here, in logic, NOT by flipping the coordinates in
+    // pin_targets.json. The coordinate set is symmetric so flipping looks
+    // equivalent, but it changes which net must reach which cell and
+    // place-and-route then failed outright (seg3 could not reach its new
+    // column). Permuting values leaves every net on the route it already has.
+    //
+    //   port seg0 = LEFTMOST  column -> most significant digit (digit5)
+    //   port seg5 = RIGHTMOST column -> least significant digit (digit0)
+    function [6:0] mirror_seg;   // swap b<->f and c<->e; a,d,g are centred
+        input [6:0] s;           // bit order is abcdefg = [6:0]
+        begin
+            //            a      f      e      d      c      b      g
+            mirror_seg = {s[6], s[1], s[2], s[3], s[4], s[5], s[0]};
+        end
+    endfunction
+
     reg [6:0] seg0_r, seg1_r, seg2_r, seg3_r, seg4_r, seg5_r;
     always @(posedge clk) begin
-        seg0_r <= seven_seg_n(digit0);
-        seg1_r <= seven_seg_n(digit1);
-        seg2_r <= seven_seg_n(digit2);
-        seg3_r <= seven_seg_n(digit3);
-        seg4_r <= seven_seg_n(digit4);
-        seg5_r <= seven_seg_n(digit5);
+        seg0_r <= mirror_seg(seven_seg_n(digit5));
+        seg1_r <= mirror_seg(seven_seg_n(digit4));
+        seg2_r <= mirror_seg(seven_seg_n(digit3));
+        seg3_r <= mirror_seg(seven_seg_n(digit2));
+        seg4_r <= mirror_seg(seven_seg_n(digit1));
+        seg5_r <= mirror_seg(seven_seg_n(digit0));
     end
 
-    // NOTE on readers: a lamp is LIT where the seg bit is 0. Anything
-    // decoding these pins by lamp-lit state (bot/*.js DIGIT_FROM_SEG,
-    // headless `expect` scripts) therefore sees the ordinary active-high
-    // pattern and must NOT invert again. Those readers previously carried
+    // NOTE on readers: these ports are PHYSICAL, not logical. Port segN is
+    // the Nth column from the LEFT and carries a MIRRORED glyph, so a reader
+    // must use the mirrored pattern table and read seg0..seg5 left to right.
+    // Separately, a lamp is LIT where the seg bit is 0, so a reader decoding
+    // by lamp-lit state sees the ordinary active-high pattern and must NOT
+    // invert again. Those readers previously carried
     // inverted tables to compensate for the polarity bug fixed here, which
     // is why every automated check reported the right code while the wall
     // itself showed the negative -- keep them in lockstep with this file.

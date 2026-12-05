@@ -4,6 +4,88 @@ Where this session left off, and what's queued up next. See `README.md` for the 
 `docs/handoff-live-verification-2026-11-19.md` / `docs/handoff-optimization-2026-11-19.md` for the detailed
 debugging trail behind each of these.
 
+## Display: mirroring fixed, one-hot readout attempted and abandoned (2026-12-05, latest)
+
+**The wall now reads 755224 left to right.** Verified live (`display=755224`, every one of the 42
+lamps matching) and headless (all 10 RFC vectors, 0 failures, re-checked after the backdrop fill).
+
+### The mirroring bug: `+x` renders to the LEFT
+
+`/load` places the build so the viewer stands at lower z and faces **+z**. In Minecraft, facing south
+(+z) puts east (**+x**) on your **left**, so a higher x draws further left. `pin_targets.json` puts
+`seg5` at the lowest x, so the **most significant digit drew on the right** -- the wall read back to
+front. The same rendering **also mirrors every glyph internally**, because segment b (upper-right) sits
+at a higher x than f (upper-left). That second half is easy to miss and matters: `mirror(seven_seg(2))`
+is byte-identical to `seven_seg(5)`, so 2s and 5s render as each other.
+
+**Every automated check was blind to this** -- bots read pins *by name* and never care where a pin
+physically sits. Only a human looking at the wall caught it.
+
+**Fix it in LOGIC, not in coordinates.** `main.v` has `mirror_seg()` and maps port `seg0` to the
+leftmost column carrying digit5, down to `seg5` = rightmost = digit0. Flipping the x coordinates in
+`pin_targets.json` instead *looks* equivalent (the coordinate set is symmetric) but changes which net
+must reach which cell, and **place-and-route then fails outright** -- that was v12, where `seg3` could
+not reach its new column. Permuting values leaves every net on the route it already has.
+
+Consequence: the `seg*` ports are **physical, not logical**. Port `segN` is the Nth column from the left
+and carries a mirrored glyph. Readers must use a mirrored pattern table and read `seg0..seg5` left to
+right; `bot/*.js` and the headless expect-scripts generate that table from the same mirror rule so they
+cannot drift from `main.v`.
+
+### One-hot decimal readout: attempted, abandoned
+
+Asked for 6 columns x 10 lamps (one lit per column, lit row = the value) as a more readable alternative.
+RTL was fine; the physical build never was. **Three builds, each with 3-4 of 60 lamps stuck, different
+lamps every time:**
+
+| build | decode | broken |
+|---|---|---|
+| v9  | ROM   | `dig0[0]`, `dig4[3]` stuck lit; `dig3[4]` stuck dark |
+| v10 | ROM   | `dig0[0]` stuck lit; `dig1[7]`, `dig3[2]`, `dig3[9]` stuck dark |
+| v11 | gates | `dig1[2]` stuck dark; `dig2[0]`, `dig2[4]` stuck lit |
+
+**MineRTL reported "0 failed / 0 verify" for all three.** Its verify does not catch this, so a build
+can look perfect and still have silently dead lamps -- always assert every lamp on every vector.
+
+A tempting-but-wrong theory on the way: the netlist showed a `ram_rom` macro (yosys infers a `case`
+mapping an input to a constant as a ROM) driving all 10 bits of a digit, and the earlier 7-segment
+build had the same thing (`rom_16x7`, with `seg5[5]` reproducibly wrong). **Disproven by v11**, which
+rewrote the decode as explicit comparators, produced no ROM macro at all, and still had broken lamps.
+The real story is that output-pin routing is simply unreliable at 60 targets; 42 verifies clean.
+
+**Routing-lane rule (learned from v7/v8).** A lamp tile occupies `y-1..y+2` (it carries a support row)
+and keepout adds +-1, so it blocks `y-2..y+3`. Ten tiles stacked at one x become a *continuous wall
+spanning the display height*, and nets travelling +x cannot cross it -- place-and-route fails with nets
+stalling at the first column's x. `ROW_STEP` must leave a free lane between rows (7+ with these tiles).
+Widening `COL_STEP` does nothing; lateral spacing was never the obstruction.
+
+### Lamp reads: `//count == 0` is ambiguous (real flaw in the read method)
+
+Every bot reader decides "lamp is lit" from `//count minecraft:redstone_lamp == 0`, because `//count`
+matches the default (unlit) blockstate. **But an empty cell also counts 0**, so "lit" and "there is no
+lamp here" are indistinguishable. A reader pointed at slightly wrong coordinates therefore reports
+*every* lamp lit rather than failing.
+
+Seen live: `bot/totp_read_code_robust.js` returned `code=1048575` -- that is 2^20-1, all twenty bits
+"lit" -- because its `outputPos()` omits the tile `+1,+1` offset the other readers apply, so it was
+sampling cells with no lamp in them. The same run's display read (which uses the correct offset) was
+perfect on all 42 lamps, and headless asserts all 20 code bits clean, so the circuit was never at fault.
+
+An earlier run of `bot/totp_live_nopoll.js` reported `code=755229` vs the expected `755224` (bits 0 and
+2) while its *display* read was correct -- same root cause, partial rather than total. **A disagreement
+between the code read and the seg read is a reader bug, not a circuit bug: both derive from the same
+`code_r` register and cannot genuinely differ.**
+
+If this matters later, make the reader assert the cell actually contains a lamp (e.g. count
+`redstone_lamp` over a 1x1x1 selection and require 0-or-1 *with* a separate check that the block is a
+lamp at all) rather than inferring lit-ness from a zero count.
+
+### Tooling trap
+
+Do not `pgrep -f '<pattern>'` where the pattern appears in the checking command's own line -- a
+`bash -lc "pgrep -f build_with_pins"` **matches itself** and reports "running" forever. That silently
+stalled a build launch for ~25 minutes. Key on log markers instead.
+
 ## Seven-segment display: the REAL bug was output polarity (2026-12-05, later session)
 
 **This section supersedes the two below it.** They describe a cosmetic backdrop fix and a false lead about

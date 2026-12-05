@@ -1,10 +1,18 @@
-# settle 450000: the v6 build (registered seg outputs) has a critical path
-# of 1302 ticks vs the old build's 1018, so ~201 cycles need ~262k ticks.
-# The old 200000 left `done` low and looked exactly like a logic failure.
-# counter=0, expect code=755224 -> digits 7,5,5,2,2,4 (seg5..seg0)
-# seg bits are the PLAIN seven_seg() patterns: main.v applies the ~
-# itself (seg* ports are active-low for MineRTL's active-low lamp
-# tiles), so what the pins read back is the non-inverted pattern.
+# Physical-column expectations for the 7-segment wall.
+#
+# Port segN is the Nth column FROM THE LEFT and carries the digit at
+# 10^(5-N) -- seg0 is the most significant. Each glyph is also mirrored
+# left<->right (b<->f, c<->e). Both come from the same cause: /load places
+# the build so the viewer faces +z, and facing south puts east (+x) on your
+# LEFT, so higher x draws further left. See main.v's mirror_seg comment.
+#
+# `expect segN[s] 1` means that lamp is LIT. A lamp is lit where main.v's
+# active-low bit is 0, so the lit pattern is just mirror(seven_seg(digit))
+# with no inversion needed here.
+#
+# settle 450000: critical path ~1300 ticks x ~201 cycles ~= 262k ticks. Too
+# short a settle leaves `done` low and looks exactly like a logic failure.
+# ===== counter=0 code=755224; left..right = 7,5,5,2,2,4 =====
 set rst 1
 settle 2000
 set rst 0
@@ -65,39 +73,15 @@ expect code[16] 1
 expect code[17] 1
 expect code[18] 0
 expect code[19] 1
-# seg5 = digit 7, seven_seg = 1110000
-expect seg5[6] 1
-expect seg5[5] 1
-expect seg5[4] 1
-expect seg5[3] 0
-expect seg5[2] 0
-expect seg5[1] 0
-expect seg5[0] 0
-# seg4 = digit 5, seven_seg = 1011011
-expect seg4[6] 1
-expect seg4[5] 0
-expect seg4[4] 1
-expect seg4[3] 1
-expect seg4[2] 0
-expect seg4[1] 1
-expect seg4[0] 1
-# seg3 = digit 5, seven_seg = 1011011
-expect seg3[6] 1
-expect seg3[5] 0
-expect seg3[4] 1
-expect seg3[3] 1
-expect seg3[2] 0
-expect seg3[1] 1
-expect seg3[0] 1
-# seg2 = digit 2, seven_seg = 1101101
-expect seg2[6] 1
-expect seg2[5] 1
-expect seg2[4] 0
-expect seg2[3] 1
-expect seg2[2] 1
-expect seg2[1] 0
-expect seg2[0] 1
-# seg1 = digit 2, seven_seg = 1101101
+# seg0 (column 0 from left) = digit 7, mirrored lit pattern 1000110
+expect seg0[6] 1
+expect seg0[5] 0
+expect seg0[4] 0
+expect seg0[3] 0
+expect seg0[2] 1
+expect seg0[1] 1
+expect seg0[0] 0
+# seg1 (column 1 from left) = digit 5, mirrored lit pattern 1101101
 expect seg1[6] 1
 expect seg1[5] 1
 expect seg1[4] 0
@@ -105,12 +89,37 @@ expect seg1[3] 1
 expect seg1[2] 1
 expect seg1[1] 0
 expect seg1[0] 1
-# seg0 = digit 4, seven_seg = 0110011
-expect seg0[6] 0
-expect seg0[5] 1
-expect seg0[4] 1
-expect seg0[3] 0
-expect seg0[2] 0
-expect seg0[1] 1
-expect seg0[0] 1
-print final
+# seg2 (column 2 from left) = digit 5, mirrored lit pattern 1101101
+expect seg2[6] 1
+expect seg2[5] 1
+expect seg2[4] 0
+expect seg2[3] 1
+expect seg2[2] 1
+expect seg2[1] 0
+expect seg2[0] 1
+# seg3 (column 3 from left) = digit 2, mirrored lit pattern 1011011
+expect seg3[6] 1
+expect seg3[5] 0
+expect seg3[4] 1
+expect seg3[3] 1
+expect seg3[2] 0
+expect seg3[1] 1
+expect seg3[0] 1
+# seg4 (column 4 from left) = digit 2, mirrored lit pattern 1011011
+expect seg4[6] 1
+expect seg4[5] 0
+expect seg4[4] 1
+expect seg4[3] 1
+expect seg4[2] 0
+expect seg4[1] 1
+expect seg4[0] 1
+# seg5 (column 5 from left) = digit 4, mirrored lit pattern 0100111
+expect seg5[6] 0
+expect seg5[5] 1
+expect seg5[4] 0
+expect seg5[3] 0
+expect seg5[2] 1
+expect seg5[1] 1
+expect seg5[0] 1
+set start 0
+settle 2000

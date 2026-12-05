@@ -30,6 +30,16 @@ module tb_main;
         end
     endfunction
 
+    // Mirror b<->f and c<->e, matching main.v's mirror_seg. Kept as its own
+    // function so the testbench states the physical mapping explicitly rather
+    // than hiding it inside expected_seg().
+    function [6:0] mirror_exp;
+        input [6:0] s;
+        begin
+            mirror_exp = {s[6], s[1], s[2], s[3], s[4], s[5], s[0]};
+        end
+    endfunction
+
     always #5 clk = ~clk;
 
     integer rfc10 [0:9];
@@ -58,12 +68,16 @@ module tb_main;
             // main.v. expected_seg() itself stays active-high (the real
             // logical digit pattern); the inversion lives here and in
             // main.v's assigns only.
-            end else if (seg0 !== ~expected_seg(expect_code % 10) ||
-                         seg1 !== ~expected_seg((expect_code / 10) % 10) ||
-                         seg2 !== ~expected_seg((expect_code / 100) % 10) ||
-                         seg3 !== ~expected_seg((expect_code / 1000) % 10) ||
-                         seg4 !== ~expected_seg((expect_code / 10000) % 10) ||
-                         seg5 !== ~expected_seg((expect_code / 100000) % 10)) begin
+            // seg0 is the LEFTMOST column and carries the MOST significant
+            // digit, mirrored left<->right -- see the physical column mapping
+            // comment in main.v. So the divisor DESCENDS from seg0 to seg5,
+            // and each expectation is mirrored as well as inverted.
+            end else if (seg0 !== ~mirror_exp(expected_seg((expect_code / 100000) % 10)) ||
+                         seg1 !== ~mirror_exp(expected_seg((expect_code / 10000) % 10)) ||
+                         seg2 !== ~mirror_exp(expected_seg((expect_code / 1000) % 10)) ||
+                         seg3 !== ~mirror_exp(expected_seg((expect_code / 100) % 10)) ||
+                         seg4 !== ~mirror_exp(expected_seg((expect_code / 10) % 10)) ||
+                         seg5 !== ~mirror_exp(expected_seg(expect_code % 10))) begin
                 $display("FAIL counter=%0d code=%0d but seven-seg digits wrong: seg5..0=%b %b %b %b %b %b",
                          ctr, code, seg5, seg4, seg3, seg2, seg1, seg0);
                 fails = fails + 1;

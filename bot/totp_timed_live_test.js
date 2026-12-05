@@ -148,13 +148,13 @@ async function readLamp(pos, name) {
 }
 
 const DIGIT_FROM_SEG = {
-  // Plain (non-inverted) seven_seg() patterns from main.v. main.v now
-  // applies the ~ itself (its seg* ports are active-low to drive
-  // MineRTL's active-low lamp tiles), so readers must NOT invert again.
-  // An inverted table here is what previously made these scripts report
-  // the right code while the physical wall showed a negative of it.
-  "1111110": 0, "0110000": 1, "1101101": 2, "1111001": 3, "0110011": 4,
-  "1011011": 5, "1011111": 6, "1110000": 7, "1111111": 8, "1111011": 9,
+  // MIRRORED seven-segment patterns. Port segN is the Nth column FROM
+  // THE LEFT and its glyph is mirrored left<->right (b<->f, c<->e) --
+  // see main.v's mirror_seg comment: the viewer faces +z, and facing
+  // south puts east (+x) on your left, so higher x draws further left.
+  // Generated from mirror(seven_seg(d)); do not hand-edit.
+  "1111110": 0, "0000110": 1, "1011011": 2, "1001111": 3, "0100111": 4,
+  "1101101": 5, "1111101": 6, "1000110": 7, "1111111": 8, "1101111": 9,
 };
 
 bot.once("login", async () => {
@@ -218,7 +218,7 @@ bot.once("login", async () => {
     console.log(`[code] code=${code} expected=${EXPECTED} match=${code === parseInt(EXPECTED, 10)}`);
 
     let display = "";
-    for (let digit = 5; digit >= 0; digit--) {
+    for (let digit = 0; digit <= 5; digit++) {  // seg0 = leftmost = MSB
       let segBits = "";
       for (let s = 6; s >= 0; s--) {
         const lit = await readLamp(outputPos(`seg${digit}[${s}]`), `seg${digit}[${s}]`);

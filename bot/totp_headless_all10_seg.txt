@@ -1,9 +1,18 @@
-# settle 450000: the v6 build (registered seg outputs) has a critical path
-# of 1302 ticks vs the old build's 1018, so ~201 cycles need ~262k ticks.
-# The old 200000 left `done` low and looked exactly like a logic failure.
-# All 10 RFC vectors, asserting done + 20 code bits + all 42 seg bits.
-# seg bits are PLAIN seven_seg() patterns (main.v applies the ~ itself).
-# ===== counter=0 code=755224 digits(seg5..0)=7,5,5,2,2,4 =====
+# Physical-column expectations for the 7-segment wall.
+#
+# Port segN is the Nth column FROM THE LEFT and carries the digit at
+# 10^(5-N) -- seg0 is the most significant. Each glyph is also mirrored
+# left<->right (b<->f, c<->e). Both come from the same cause: /load places
+# the build so the viewer faces +z, and facing south puts east (+x) on your
+# LEFT, so higher x draws further left. See main.v's mirror_seg comment.
+#
+# `expect segN[s] 1` means that lamp is LIT. A lamp is lit where main.v's
+# active-low bit is 0, so the lit pattern is just mirror(seven_seg(digit))
+# with no inversion needed here.
+#
+# settle 450000: critical path ~1300 ticks x ~201 cycles ~= 262k ticks. Too
+# short a settle leaves `done` low and looks exactly like a logic failure.
+# ===== counter=0 code=755224; left..right = 7,5,5,2,2,4 =====
 set rst 1
 settle 2000
 set rst 0
@@ -64,27 +73,23 @@ expect code[16] 1
 expect code[17] 1
 expect code[18] 0
 expect code[19] 1
-expect seg5[6] 1
-expect seg5[5] 1
-expect seg5[4] 1
-expect seg5[3] 0
-expect seg5[2] 0
-expect seg5[1] 0
-expect seg5[0] 0
-expect seg4[6] 1
-expect seg4[5] 0
-expect seg4[4] 1
-expect seg4[3] 1
-expect seg4[2] 0
-expect seg4[1] 1
-expect seg4[0] 1
-expect seg3[6] 1
-expect seg3[5] 0
-expect seg3[4] 1
-expect seg3[3] 1
-expect seg3[2] 0
-expect seg3[1] 1
-expect seg3[0] 1
+# seg0 (column 0 from left) = digit 7, mirrored lit pattern 1000110
+expect seg0[6] 1
+expect seg0[5] 0
+expect seg0[4] 0
+expect seg0[3] 0
+expect seg0[2] 1
+expect seg0[1] 1
+expect seg0[0] 0
+# seg1 (column 1 from left) = digit 5, mirrored lit pattern 1101101
+expect seg1[6] 1
+expect seg1[5] 1
+expect seg1[4] 0
+expect seg1[3] 1
+expect seg1[2] 1
+expect seg1[1] 0
+expect seg1[0] 1
+# seg2 (column 2 from left) = digit 5, mirrored lit pattern 1101101
 expect seg2[6] 1
 expect seg2[5] 1
 expect seg2[4] 0
@@ -92,23 +97,33 @@ expect seg2[3] 1
 expect seg2[2] 1
 expect seg2[1] 0
 expect seg2[0] 1
-expect seg1[6] 1
-expect seg1[5] 1
-expect seg1[4] 0
-expect seg1[3] 1
-expect seg1[2] 1
-expect seg1[1] 0
-expect seg1[0] 1
-expect seg0[6] 0
-expect seg0[5] 1
-expect seg0[4] 1
-expect seg0[3] 0
-expect seg0[2] 0
-expect seg0[1] 1
-expect seg0[0] 1
+# seg3 (column 3 from left) = digit 2, mirrored lit pattern 1011011
+expect seg3[6] 1
+expect seg3[5] 0
+expect seg3[4] 1
+expect seg3[3] 1
+expect seg3[2] 0
+expect seg3[1] 1
+expect seg3[0] 1
+# seg4 (column 4 from left) = digit 2, mirrored lit pattern 1011011
+expect seg4[6] 1
+expect seg4[5] 0
+expect seg4[4] 1
+expect seg4[3] 1
+expect seg4[2] 0
+expect seg4[1] 1
+expect seg4[0] 1
+# seg5 (column 5 from left) = digit 4, mirrored lit pattern 0100111
+expect seg5[6] 0
+expect seg5[5] 1
+expect seg5[4] 0
+expect seg5[3] 0
+expect seg5[2] 1
+expect seg5[1] 1
+expect seg5[0] 1
 set start 0
 settle 2000
-# ===== counter=1 code=287082 digits(seg5..0)=2,8,7,0,8,2 =====
+# ===== counter=1 code=287082; left..right = 2,8,7,0,8,2 =====
 set rst 1
 settle 2000
 set rst 0
@@ -169,34 +184,15 @@ expect code[16] 0
 expect code[17] 0
 expect code[18] 1
 expect code[19] 0
-expect seg5[6] 1
-expect seg5[5] 1
-expect seg5[4] 0
-expect seg5[3] 1
-expect seg5[2] 1
-expect seg5[1] 0
-expect seg5[0] 1
-expect seg4[6] 1
-expect seg4[5] 1
-expect seg4[4] 1
-expect seg4[3] 1
-expect seg4[2] 1
-expect seg4[1] 1
-expect seg4[0] 1
-expect seg3[6] 1
-expect seg3[5] 1
-expect seg3[4] 1
-expect seg3[3] 0
-expect seg3[2] 0
-expect seg3[1] 0
-expect seg3[0] 0
-expect seg2[6] 1
-expect seg2[5] 1
-expect seg2[4] 1
-expect seg2[3] 1
-expect seg2[2] 1
-expect seg2[1] 1
-expect seg2[0] 0
+# seg0 (column 0 from left) = digit 2, mirrored lit pattern 1011011
+expect seg0[6] 1
+expect seg0[5] 0
+expect seg0[4] 1
+expect seg0[3] 1
+expect seg0[2] 0
+expect seg0[1] 1
+expect seg0[0] 1
+# seg1 (column 1 from left) = digit 8, mirrored lit pattern 1111111
 expect seg1[6] 1
 expect seg1[5] 1
 expect seg1[4] 1
@@ -204,16 +200,41 @@ expect seg1[3] 1
 expect seg1[2] 1
 expect seg1[1] 1
 expect seg1[0] 1
-expect seg0[6] 1
-expect seg0[5] 1
-expect seg0[4] 0
-expect seg0[3] 1
-expect seg0[2] 1
-expect seg0[1] 0
-expect seg0[0] 1
+# seg2 (column 2 from left) = digit 7, mirrored lit pattern 1000110
+expect seg2[6] 1
+expect seg2[5] 0
+expect seg2[4] 0
+expect seg2[3] 0
+expect seg2[2] 1
+expect seg2[1] 1
+expect seg2[0] 0
+# seg3 (column 3 from left) = digit 0, mirrored lit pattern 1111110
+expect seg3[6] 1
+expect seg3[5] 1
+expect seg3[4] 1
+expect seg3[3] 1
+expect seg3[2] 1
+expect seg3[1] 1
+expect seg3[0] 0
+# seg4 (column 4 from left) = digit 8, mirrored lit pattern 1111111
+expect seg4[6] 1
+expect seg4[5] 1
+expect seg4[4] 1
+expect seg4[3] 1
+expect seg4[2] 1
+expect seg4[1] 1
+expect seg4[0] 1
+# seg5 (column 5 from left) = digit 2, mirrored lit pattern 1011011
+expect seg5[6] 1
+expect seg5[5] 0
+expect seg5[4] 1
+expect seg5[3] 1
+expect seg5[2] 0
+expect seg5[1] 1
+expect seg5[0] 1
 set start 0
 settle 2000
-# ===== counter=2 code=359152 digits(seg5..0)=3,5,9,1,5,2 =====
+# ===== counter=2 code=359152; left..right = 3,5,9,1,5,2 =====
 set rst 1
 settle 2000
 set rst 0
@@ -274,51 +295,57 @@ expect code[16] 1
 expect code[17] 0
 expect code[18] 1
 expect code[19] 0
-expect seg5[6] 1
-expect seg5[5] 1
-expect seg5[4] 1
-expect seg5[3] 1
-expect seg5[2] 0
-expect seg5[1] 0
-expect seg5[0] 1
-expect seg4[6] 1
-expect seg4[5] 0
-expect seg4[4] 1
-expect seg4[3] 1
-expect seg4[2] 0
-expect seg4[1] 1
-expect seg4[0] 1
-expect seg3[6] 1
-expect seg3[5] 1
-expect seg3[4] 1
-expect seg3[3] 1
-expect seg3[2] 0
-expect seg3[1] 1
-expect seg3[0] 1
-expect seg2[6] 0
-expect seg2[5] 1
-expect seg2[4] 1
-expect seg2[3] 0
-expect seg2[2] 0
-expect seg2[1] 0
-expect seg2[0] 0
-expect seg1[6] 1
-expect seg1[5] 0
-expect seg1[4] 1
-expect seg1[3] 1
-expect seg1[2] 0
-expect seg1[1] 1
-expect seg1[0] 1
+# seg0 (column 0 from left) = digit 3, mirrored lit pattern 1001111
 expect seg0[6] 1
-expect seg0[5] 1
+expect seg0[5] 0
 expect seg0[4] 0
 expect seg0[3] 1
 expect seg0[2] 1
-expect seg0[1] 0
+expect seg0[1] 1
 expect seg0[0] 1
+# seg1 (column 1 from left) = digit 5, mirrored lit pattern 1101101
+expect seg1[6] 1
+expect seg1[5] 1
+expect seg1[4] 0
+expect seg1[3] 1
+expect seg1[2] 1
+expect seg1[1] 0
+expect seg1[0] 1
+# seg2 (column 2 from left) = digit 9, mirrored lit pattern 1101111
+expect seg2[6] 1
+expect seg2[5] 1
+expect seg2[4] 0
+expect seg2[3] 1
+expect seg2[2] 1
+expect seg2[1] 1
+expect seg2[0] 1
+# seg3 (column 3 from left) = digit 1, mirrored lit pattern 0000110
+expect seg3[6] 0
+expect seg3[5] 0
+expect seg3[4] 0
+expect seg3[3] 0
+expect seg3[2] 1
+expect seg3[1] 1
+expect seg3[0] 0
+# seg4 (column 4 from left) = digit 5, mirrored lit pattern 1101101
+expect seg4[6] 1
+expect seg4[5] 1
+expect seg4[4] 0
+expect seg4[3] 1
+expect seg4[2] 1
+expect seg4[1] 0
+expect seg4[0] 1
+# seg5 (column 5 from left) = digit 2, mirrored lit pattern 1011011
+expect seg5[6] 1
+expect seg5[5] 0
+expect seg5[4] 1
+expect seg5[3] 1
+expect seg5[2] 0
+expect seg5[1] 1
+expect seg5[0] 1
 set start 0
 settle 2000
-# ===== counter=3 code=969429 digits(seg5..0)=9,6,9,4,2,9 =====
+# ===== counter=3 code=969429; left..right = 9,6,9,4,2,9 =====
 set rst 1
 settle 2000
 set rst 0
@@ -379,51 +406,57 @@ expect code[16] 0
 expect code[17] 1
 expect code[18] 1
 expect code[19] 1
-expect seg5[6] 1
-expect seg5[5] 1
-expect seg5[4] 1
-expect seg5[3] 1
-expect seg5[2] 0
-expect seg5[1] 1
-expect seg5[0] 1
-expect seg4[6] 1
-expect seg4[5] 0
-expect seg4[4] 1
-expect seg4[3] 1
-expect seg4[2] 1
-expect seg4[1] 1
-expect seg4[0] 1
-expect seg3[6] 1
-expect seg3[5] 1
-expect seg3[4] 1
-expect seg3[3] 1
-expect seg3[2] 0
-expect seg3[1] 1
-expect seg3[0] 1
-expect seg2[6] 0
-expect seg2[5] 1
-expect seg2[4] 1
-expect seg2[3] 0
-expect seg2[2] 0
-expect seg2[1] 1
-expect seg2[0] 1
+# seg0 (column 0 from left) = digit 9, mirrored lit pattern 1101111
+expect seg0[6] 1
+expect seg0[5] 1
+expect seg0[4] 0
+expect seg0[3] 1
+expect seg0[2] 1
+expect seg0[1] 1
+expect seg0[0] 1
+# seg1 (column 1 from left) = digit 6, mirrored lit pattern 1111101
 expect seg1[6] 1
 expect seg1[5] 1
-expect seg1[4] 0
+expect seg1[4] 1
 expect seg1[3] 1
 expect seg1[2] 1
 expect seg1[1] 0
 expect seg1[0] 1
-expect seg0[6] 1
-expect seg0[5] 1
-expect seg0[4] 1
-expect seg0[3] 1
-expect seg0[2] 0
-expect seg0[1] 1
-expect seg0[0] 1
+# seg2 (column 2 from left) = digit 9, mirrored lit pattern 1101111
+expect seg2[6] 1
+expect seg2[5] 1
+expect seg2[4] 0
+expect seg2[3] 1
+expect seg2[2] 1
+expect seg2[1] 1
+expect seg2[0] 1
+# seg3 (column 3 from left) = digit 4, mirrored lit pattern 0100111
+expect seg3[6] 0
+expect seg3[5] 1
+expect seg3[4] 0
+expect seg3[3] 0
+expect seg3[2] 1
+expect seg3[1] 1
+expect seg3[0] 1
+# seg4 (column 4 from left) = digit 2, mirrored lit pattern 1011011
+expect seg4[6] 1
+expect seg4[5] 0
+expect seg4[4] 1
+expect seg4[3] 1
+expect seg4[2] 0
+expect seg4[1] 1
+expect seg4[0] 1
+# seg5 (column 5 from left) = digit 9, mirrored lit pattern 1101111
+expect seg5[6] 1
+expect seg5[5] 1
+expect seg5[4] 0
+expect seg5[3] 1
+expect seg5[2] 1
+expect seg5[1] 1
+expect seg5[0] 1
 set start 0
 settle 2000
-# ===== counter=4 code=338314 digits(seg5..0)=3,3,8,3,1,4 =====
+# ===== counter=4 code=338314; left..right = 3,3,8,3,1,4 =====
 set rst 1
 settle 2000
 set rst 0
@@ -484,51 +517,57 @@ expect code[16] 1
 expect code[17] 0
 expect code[18] 1
 expect code[19] 0
-expect seg5[6] 1
-expect seg5[5] 1
-expect seg5[4] 1
-expect seg5[3] 1
-expect seg5[2] 0
-expect seg5[1] 0
-expect seg5[0] 1
-expect seg4[6] 1
-expect seg4[5] 1
-expect seg4[4] 1
-expect seg4[3] 1
-expect seg4[2] 0
-expect seg4[1] 0
-expect seg4[0] 1
-expect seg3[6] 1
-expect seg3[5] 1
-expect seg3[4] 1
-expect seg3[3] 1
-expect seg3[2] 1
-expect seg3[1] 1
-expect seg3[0] 1
+# seg0 (column 0 from left) = digit 3, mirrored lit pattern 1001111
+expect seg0[6] 1
+expect seg0[5] 0
+expect seg0[4] 0
+expect seg0[3] 1
+expect seg0[2] 1
+expect seg0[1] 1
+expect seg0[0] 1
+# seg1 (column 1 from left) = digit 3, mirrored lit pattern 1001111
+expect seg1[6] 1
+expect seg1[5] 0
+expect seg1[4] 0
+expect seg1[3] 1
+expect seg1[2] 1
+expect seg1[1] 1
+expect seg1[0] 1
+# seg2 (column 2 from left) = digit 8, mirrored lit pattern 1111111
 expect seg2[6] 1
 expect seg2[5] 1
 expect seg2[4] 1
 expect seg2[3] 1
-expect seg2[2] 0
-expect seg2[1] 0
+expect seg2[2] 1
+expect seg2[1] 1
 expect seg2[0] 1
-expect seg1[6] 0
-expect seg1[5] 1
-expect seg1[4] 1
-expect seg1[3] 0
-expect seg1[2] 0
-expect seg1[1] 0
-expect seg1[0] 0
-expect seg0[6] 0
-expect seg0[5] 1
-expect seg0[4] 1
-expect seg0[3] 0
-expect seg0[2] 0
-expect seg0[1] 1
-expect seg0[0] 1
+# seg3 (column 3 from left) = digit 3, mirrored lit pattern 1001111
+expect seg3[6] 1
+expect seg3[5] 0
+expect seg3[4] 0
+expect seg3[3] 1
+expect seg3[2] 1
+expect seg3[1] 1
+expect seg3[0] 1
+# seg4 (column 4 from left) = digit 1, mirrored lit pattern 0000110
+expect seg4[6] 0
+expect seg4[5] 0
+expect seg4[4] 0
+expect seg4[3] 0
+expect seg4[2] 1
+expect seg4[1] 1
+expect seg4[0] 0
+# seg5 (column 5 from left) = digit 4, mirrored lit pattern 0100111
+expect seg5[6] 0
+expect seg5[5] 1
+expect seg5[4] 0
+expect seg5[3] 0
+expect seg5[2] 1
+expect seg5[1] 1
+expect seg5[0] 1
 set start 0
 settle 2000
-# ===== counter=5 code=254676 digits(seg5..0)=2,5,4,6,7,6 =====
+# ===== counter=5 code=254676; left..right = 2,5,4,6,7,6 =====
 set rst 1
 settle 2000
 set rst 0
@@ -589,51 +628,57 @@ expect code[16] 1
 expect code[17] 1
 expect code[18] 0
 expect code[19] 0
-expect seg5[6] 1
-expect seg5[5] 1
-expect seg5[4] 0
-expect seg5[3] 1
-expect seg5[2] 1
-expect seg5[1] 0
-expect seg5[0] 1
-expect seg4[6] 1
-expect seg4[5] 0
-expect seg4[4] 1
-expect seg4[3] 1
-expect seg4[2] 0
-expect seg4[1] 1
-expect seg4[0] 1
-expect seg3[6] 0
-expect seg3[5] 1
-expect seg3[4] 1
-expect seg3[3] 0
-expect seg3[2] 0
-expect seg3[1] 1
-expect seg3[0] 1
-expect seg2[6] 1
-expect seg2[5] 0
-expect seg2[4] 1
-expect seg2[3] 1
-expect seg2[2] 1
-expect seg2[1] 1
-expect seg2[0] 1
-expect seg1[6] 1
-expect seg1[5] 1
-expect seg1[4] 1
-expect seg1[3] 0
-expect seg1[2] 0
-expect seg1[1] 0
-expect seg1[0] 0
+# seg0 (column 0 from left) = digit 2, mirrored lit pattern 1011011
 expect seg0[6] 1
 expect seg0[5] 0
 expect seg0[4] 1
 expect seg0[3] 1
-expect seg0[2] 1
+expect seg0[2] 0
 expect seg0[1] 1
 expect seg0[0] 1
+# seg1 (column 1 from left) = digit 5, mirrored lit pattern 1101101
+expect seg1[6] 1
+expect seg1[5] 1
+expect seg1[4] 0
+expect seg1[3] 1
+expect seg1[2] 1
+expect seg1[1] 0
+expect seg1[0] 1
+# seg2 (column 2 from left) = digit 4, mirrored lit pattern 0100111
+expect seg2[6] 0
+expect seg2[5] 1
+expect seg2[4] 0
+expect seg2[3] 0
+expect seg2[2] 1
+expect seg2[1] 1
+expect seg2[0] 1
+# seg3 (column 3 from left) = digit 6, mirrored lit pattern 1111101
+expect seg3[6] 1
+expect seg3[5] 1
+expect seg3[4] 1
+expect seg3[3] 1
+expect seg3[2] 1
+expect seg3[1] 0
+expect seg3[0] 1
+# seg4 (column 4 from left) = digit 7, mirrored lit pattern 1000110
+expect seg4[6] 1
+expect seg4[5] 0
+expect seg4[4] 0
+expect seg4[3] 0
+expect seg4[2] 1
+expect seg4[1] 1
+expect seg4[0] 0
+# seg5 (column 5 from left) = digit 6, mirrored lit pattern 1111101
+expect seg5[6] 1
+expect seg5[5] 1
+expect seg5[4] 1
+expect seg5[3] 1
+expect seg5[2] 1
+expect seg5[1] 0
+expect seg5[0] 1
 set start 0
 settle 2000
-# ===== counter=6 code=287922 digits(seg5..0)=2,8,7,9,2,2 =====
+# ===== counter=6 code=287922; left..right = 2,8,7,9,2,2 =====
 set rst 1
 settle 2000
 set rst 0
@@ -694,51 +739,57 @@ expect code[16] 0
 expect code[17] 0
 expect code[18] 1
 expect code[19] 0
-expect seg5[6] 1
-expect seg5[5] 1
-expect seg5[4] 0
-expect seg5[3] 1
-expect seg5[2] 1
-expect seg5[1] 0
-expect seg5[0] 1
-expect seg4[6] 1
-expect seg4[5] 1
-expect seg4[4] 1
-expect seg4[3] 1
-expect seg4[2] 1
-expect seg4[1] 1
-expect seg4[0] 1
-expect seg3[6] 1
-expect seg3[5] 1
-expect seg3[4] 1
-expect seg3[3] 0
-expect seg3[2] 0
-expect seg3[1] 0
-expect seg3[0] 0
-expect seg2[6] 1
-expect seg2[5] 1
-expect seg2[4] 1
-expect seg2[3] 1
-expect seg2[2] 0
-expect seg2[1] 1
-expect seg2[0] 1
+# seg0 (column 0 from left) = digit 2, mirrored lit pattern 1011011
+expect seg0[6] 1
+expect seg0[5] 0
+expect seg0[4] 1
+expect seg0[3] 1
+expect seg0[2] 0
+expect seg0[1] 1
+expect seg0[0] 1
+# seg1 (column 1 from left) = digit 8, mirrored lit pattern 1111111
 expect seg1[6] 1
 expect seg1[5] 1
-expect seg1[4] 0
+expect seg1[4] 1
 expect seg1[3] 1
 expect seg1[2] 1
-expect seg1[1] 0
+expect seg1[1] 1
 expect seg1[0] 1
-expect seg0[6] 1
-expect seg0[5] 1
-expect seg0[4] 0
-expect seg0[3] 1
-expect seg0[2] 1
-expect seg0[1] 0
-expect seg0[0] 1
+# seg2 (column 2 from left) = digit 7, mirrored lit pattern 1000110
+expect seg2[6] 1
+expect seg2[5] 0
+expect seg2[4] 0
+expect seg2[3] 0
+expect seg2[2] 1
+expect seg2[1] 1
+expect seg2[0] 0
+# seg3 (column 3 from left) = digit 9, mirrored lit pattern 1101111
+expect seg3[6] 1
+expect seg3[5] 1
+expect seg3[4] 0
+expect seg3[3] 1
+expect seg3[2] 1
+expect seg3[1] 1
+expect seg3[0] 1
+# seg4 (column 4 from left) = digit 2, mirrored lit pattern 1011011
+expect seg4[6] 1
+expect seg4[5] 0
+expect seg4[4] 1
+expect seg4[3] 1
+expect seg4[2] 0
+expect seg4[1] 1
+expect seg4[0] 1
+# seg5 (column 5 from left) = digit 2, mirrored lit pattern 1011011
+expect seg5[6] 1
+expect seg5[5] 0
+expect seg5[4] 1
+expect seg5[3] 1
+expect seg5[2] 0
+expect seg5[1] 1
+expect seg5[0] 1
 set start 0
 settle 2000
-# ===== counter=7 code=162583 digits(seg5..0)=1,6,2,5,8,3 =====
+# ===== counter=7 code=162583; left..right = 1,6,2,5,8,3 =====
 set rst 1
 settle 2000
 set rst 0
@@ -799,27 +850,23 @@ expect code[16] 0
 expect code[17] 1
 expect code[18] 0
 expect code[19] 0
-expect seg5[6] 0
-expect seg5[5] 1
-expect seg5[4] 1
-expect seg5[3] 0
-expect seg5[2] 0
-expect seg5[1] 0
-expect seg5[0] 0
-expect seg4[6] 1
-expect seg4[5] 0
-expect seg4[4] 1
-expect seg4[3] 1
-expect seg4[2] 1
-expect seg4[1] 1
-expect seg4[0] 1
-expect seg3[6] 1
-expect seg3[5] 1
-expect seg3[4] 0
-expect seg3[3] 1
-expect seg3[2] 1
-expect seg3[1] 0
-expect seg3[0] 1
+# seg0 (column 0 from left) = digit 1, mirrored lit pattern 0000110
+expect seg0[6] 0
+expect seg0[5] 0
+expect seg0[4] 0
+expect seg0[3] 0
+expect seg0[2] 1
+expect seg0[1] 1
+expect seg0[0] 0
+# seg1 (column 1 from left) = digit 6, mirrored lit pattern 1111101
+expect seg1[6] 1
+expect seg1[5] 1
+expect seg1[4] 1
+expect seg1[3] 1
+expect seg1[2] 1
+expect seg1[1] 0
+expect seg1[0] 1
+# seg2 (column 2 from left) = digit 2, mirrored lit pattern 1011011
 expect seg2[6] 1
 expect seg2[5] 0
 expect seg2[4] 1
@@ -827,23 +874,33 @@ expect seg2[3] 1
 expect seg2[2] 0
 expect seg2[1] 1
 expect seg2[0] 1
-expect seg1[6] 1
-expect seg1[5] 1
-expect seg1[4] 1
-expect seg1[3] 1
-expect seg1[2] 1
-expect seg1[1] 1
-expect seg1[0] 1
-expect seg0[6] 1
-expect seg0[5] 1
-expect seg0[4] 1
-expect seg0[3] 1
-expect seg0[2] 0
-expect seg0[1] 0
-expect seg0[0] 1
+# seg3 (column 3 from left) = digit 5, mirrored lit pattern 1101101
+expect seg3[6] 1
+expect seg3[5] 1
+expect seg3[4] 0
+expect seg3[3] 1
+expect seg3[2] 1
+expect seg3[1] 0
+expect seg3[0] 1
+# seg4 (column 4 from left) = digit 8, mirrored lit pattern 1111111
+expect seg4[6] 1
+expect seg4[5] 1
+expect seg4[4] 1
+expect seg4[3] 1
+expect seg4[2] 1
+expect seg4[1] 1
+expect seg4[0] 1
+# seg5 (column 5 from left) = digit 3, mirrored lit pattern 1001111
+expect seg5[6] 1
+expect seg5[5] 0
+expect seg5[4] 0
+expect seg5[3] 1
+expect seg5[2] 1
+expect seg5[1] 1
+expect seg5[0] 1
 set start 0
 settle 2000
-# ===== counter=8 code=399871 digits(seg5..0)=3,9,9,8,7,1 =====
+# ===== counter=8 code=399871; left..right = 3,9,9,8,7,1 =====
 set rst 1
 settle 2000
 set rst 0
@@ -904,51 +961,57 @@ expect code[16] 0
 expect code[17] 1
 expect code[18] 1
 expect code[19] 0
-expect seg5[6] 1
-expect seg5[5] 1
-expect seg5[4] 1
-expect seg5[3] 1
-expect seg5[2] 0
-expect seg5[1] 0
-expect seg5[0] 1
-expect seg4[6] 1
-expect seg4[5] 1
-expect seg4[4] 1
-expect seg4[3] 1
-expect seg4[2] 0
-expect seg4[1] 1
-expect seg4[0] 1
-expect seg3[6] 1
-expect seg3[5] 1
-expect seg3[4] 1
-expect seg3[3] 1
-expect seg3[2] 0
-expect seg3[1] 1
-expect seg3[0] 1
+# seg0 (column 0 from left) = digit 3, mirrored lit pattern 1001111
+expect seg0[6] 1
+expect seg0[5] 0
+expect seg0[4] 0
+expect seg0[3] 1
+expect seg0[2] 1
+expect seg0[1] 1
+expect seg0[0] 1
+# seg1 (column 1 from left) = digit 9, mirrored lit pattern 1101111
+expect seg1[6] 1
+expect seg1[5] 1
+expect seg1[4] 0
+expect seg1[3] 1
+expect seg1[2] 1
+expect seg1[1] 1
+expect seg1[0] 1
+# seg2 (column 2 from left) = digit 9, mirrored lit pattern 1101111
 expect seg2[6] 1
 expect seg2[5] 1
-expect seg2[4] 1
+expect seg2[4] 0
 expect seg2[3] 1
 expect seg2[2] 1
 expect seg2[1] 1
 expect seg2[0] 1
-expect seg1[6] 1
-expect seg1[5] 1
-expect seg1[4] 1
-expect seg1[3] 0
-expect seg1[2] 0
-expect seg1[1] 0
-expect seg1[0] 0
-expect seg0[6] 0
-expect seg0[5] 1
-expect seg0[4] 1
-expect seg0[3] 0
-expect seg0[2] 0
-expect seg0[1] 0
-expect seg0[0] 0
+# seg3 (column 3 from left) = digit 8, mirrored lit pattern 1111111
+expect seg3[6] 1
+expect seg3[5] 1
+expect seg3[4] 1
+expect seg3[3] 1
+expect seg3[2] 1
+expect seg3[1] 1
+expect seg3[0] 1
+# seg4 (column 4 from left) = digit 7, mirrored lit pattern 1000110
+expect seg4[6] 1
+expect seg4[5] 0
+expect seg4[4] 0
+expect seg4[3] 0
+expect seg4[2] 1
+expect seg4[1] 1
+expect seg4[0] 0
+# seg5 (column 5 from left) = digit 1, mirrored lit pattern 0000110
+expect seg5[6] 0
+expect seg5[5] 0
+expect seg5[4] 0
+expect seg5[3] 0
+expect seg5[2] 1
+expect seg5[1] 1
+expect seg5[0] 0
 set start 0
 settle 2000
-# ===== counter=9 code=520489 digits(seg5..0)=5,2,0,4,8,9 =====
+# ===== counter=9 code=520489; left..right = 5,2,0,4,8,9 =====
 set rst 1
 settle 2000
 set rst 0
@@ -1009,47 +1072,53 @@ expect code[16] 1
 expect code[17] 1
 expect code[18] 1
 expect code[19] 0
-expect seg5[6] 1
-expect seg5[5] 0
-expect seg5[4] 1
-expect seg5[3] 1
-expect seg5[2] 0
-expect seg5[1] 1
-expect seg5[0] 1
-expect seg4[6] 1
-expect seg4[5] 1
-expect seg4[4] 0
-expect seg4[3] 1
-expect seg4[2] 1
-expect seg4[1] 0
-expect seg4[0] 1
-expect seg3[6] 1
-expect seg3[5] 1
-expect seg3[4] 1
-expect seg3[3] 1
-expect seg3[2] 1
-expect seg3[1] 1
-expect seg3[0] 0
-expect seg2[6] 0
-expect seg2[5] 1
-expect seg2[4] 1
-expect seg2[3] 0
-expect seg2[2] 0
-expect seg2[1] 1
-expect seg2[0] 1
-expect seg1[6] 1
-expect seg1[5] 1
-expect seg1[4] 1
-expect seg1[3] 1
-expect seg1[2] 1
-expect seg1[1] 1
-expect seg1[0] 1
+# seg0 (column 0 from left) = digit 5, mirrored lit pattern 1101101
 expect seg0[6] 1
 expect seg0[5] 1
-expect seg0[4] 1
+expect seg0[4] 0
 expect seg0[3] 1
-expect seg0[2] 0
-expect seg0[1] 1
+expect seg0[2] 1
+expect seg0[1] 0
 expect seg0[0] 1
+# seg1 (column 1 from left) = digit 2, mirrored lit pattern 1011011
+expect seg1[6] 1
+expect seg1[5] 0
+expect seg1[4] 1
+expect seg1[3] 1
+expect seg1[2] 0
+expect seg1[1] 1
+expect seg1[0] 1
+# seg2 (column 2 from left) = digit 0, mirrored lit pattern 1111110
+expect seg2[6] 1
+expect seg2[5] 1
+expect seg2[4] 1
+expect seg2[3] 1
+expect seg2[2] 1
+expect seg2[1] 1
+expect seg2[0] 0
+# seg3 (column 3 from left) = digit 4, mirrored lit pattern 0100111
+expect seg3[6] 0
+expect seg3[5] 1
+expect seg3[4] 0
+expect seg3[3] 0
+expect seg3[2] 1
+expect seg3[1] 1
+expect seg3[0] 1
+# seg4 (column 4 from left) = digit 8, mirrored lit pattern 1111111
+expect seg4[6] 1
+expect seg4[5] 1
+expect seg4[4] 1
+expect seg4[3] 1
+expect seg4[2] 1
+expect seg4[1] 1
+expect seg4[0] 1
+# seg5 (column 5 from left) = digit 9, mirrored lit pattern 1101111
+expect seg5[6] 1
+expect seg5[5] 1
+expect seg5[4] 0
+expect seg5[3] 1
+expect seg5[2] 1
+expect seg5[1] 1
+expect seg5[0] 1
 set start 0
 settle 2000
