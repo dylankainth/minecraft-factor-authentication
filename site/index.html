@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redstone Key Configurator</title>
+<meta name="description" content="Turn a TOTP secret into the lever settings for a working authenticator built out of Minecraft redstone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<style>
+/* Direction
+   Product    turns a TOTP secret into lever settings for an authenticator
+              built out of redstone, for someone running the build locally
+   Character  exact, patient, workshop-lit
+   World      a redstone workshop after dark: lamp glass, dust, repeater ticks,
+              and things that are either lit or not
+   Moments    the lamp wall, drawn as real lamp cells; the lever sequence as a
+              dense instrument readout
+   Signature  the lit/unlit lamp pair, amber on and dark glass off, reused for
+              the countdown and nowhere else                                  */
+
+:root {
+  /* Graphite ramp, barely warmed toward lamp amber so it sits with the accent */
+  --ground: #fafaf9;
+  --surface: #ffffff;
+  --surface-2: #f4f4f3;
+  --ink: #171716;
+  --ink-2: #52514e;
+  --ink-3: #73716d;
+  --line: rgba(23, 23, 22, 0.08);
+  --line-strong: rgba(23, 23, 22, 0.14);
+  --accent: #a8352a;
+
+  /* The signature pair. Amber is lamp light, off is dark glass. The wall keeps
+     these values in both themes: it is a lit object, not a page surface, and on
+     a light plate the unlit lamps compete with the lit ones until the digits
+     stop reading. */
+  --lamp-on: #e8972c;
+  --lamp-on-core: #ffd08f;
+  --lamp-off: #2b2a28;
+  --lamp-off-core: #333230;
+  --lamp-plate: #1b1a19;
+
+  --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --r-card: 14px;
+  --r-control: 10px;
+  --r-inner: 8px;
+
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #131312;
+    --surface: #1a1a19;
+    --surface-2: #232322;
+    --ink: #ededeb;
+    --ink-2: #a3a19c;
+    --ink-3: #85837e;
+    --line: rgba(237, 237, 235, 0.09);
+    --line-strong: rgba(237, 237, 235, 0.16);
+    --accent: #e0695c;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #131312;
+  --surface: #1a1a19;
+  --surface-2: #232322;
+  --ink: #ededeb;
+  --ink-2: #a3a19c;
+  --ink-3: #85837e;
+  --line: rgba(237, 237, 235, 0.09);
+  --line-strong: rgba(237, 237, 235, 0.16);
+  --accent: #e0695c;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap {
+  max-width: 1024px;
+  margin: 0 auto;
+  padding: 48px 32px 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+@media (max-width: 640px) { .wrap { padding: 32px 20px 64px; gap: 32px; } }
+
+h1, h2, h3 { font-family: var(--f-display); font-weight: 500; margin: 0; text-wrap: balance; }
+h1 { font-size: 34px; line-height: 1.15; letter-spacing: -0.015em; }
+h2 { font-size: 20px; line-height: 1.3; }
+h3 { font-size: 15px; line-height: 1.4; }
+p { margin: 0; }
+a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+code, .mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+
+.meta {
+  font-family: var(--f-mono);
+  font-size: 12px;
+  color: var(--ink-3);
+  letter-spacing: 0;
+}
+
+header.masthead { display: flex; flex-direction: column; gap: 12px; }
+header.masthead .lede { color: var(--ink-2); max-width: 62ch; }
+
+section.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.panel-head {
+  display: flex; flex-wrap: wrap; gap: 8px 16px;
+  align-items: baseline; justify-content: space-between;
+}
+
+/* ---- input ---- */
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field label { font-size: 13px; color: var(--ink-2); }
+input[type="text"], select {
+  font-family: var(--f-mono);
+  font-size: 15px;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  width: 100%;
+}
+input[type="text"]:focus-visible, select:focus-visible, button:focus-visible, pre:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.input-row { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 720px) { .input-row { grid-template-columns: 2.2fr 1fr 1fr; } }
+.hint { font-size: 12px; color: var(--ink-3); }
+.hint.bad { color: var(--accent); }
+
+/* ---- the lamp wall: the one bright element ---- */
+.wall-panel { gap: 16px; }
+.wall {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  background: var(--lamp-plate);
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  border-radius: var(--r-inner);
+  padding: 24px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  overflow-x: auto;
+}
+.digit { width: 72px; height: auto; flex: 0 0 auto; }
+@media (max-width: 640px) { .digit { width: 40px; } .wall { gap: 8px; padding: 16px; } }
+.cell { fill: var(--lamp-off); transition: fill 160ms var(--ease); }
+.cell-core { fill: var(--lamp-off-core); transition: fill 160ms var(--ease); }
+.seg.lit .cell { fill: var(--lamp-on); }
+.seg.lit .cell-core { fill: var(--lamp-on-core); }
+
+/* 30 lamps, one per second of the step. The signature pair, used here only. */
+.ticker { display: flex; gap: 3px; justify-content: center; }
+.tick {
+  width: 10px; height: 6px; border-radius: 2px;
+  background: var(--lamp-off);
+  transition: background-color 160ms var(--ease);
+}
+.tick.on { background: var(--lamp-on); }
+.wall-meta {
+  display: flex; flex-wrap: wrap; gap: 4px 24px;
+  justify-content: center;
+  font-family: var(--f-mono); font-size: 12px; color: var(--ink-3);
+}
+.wall-meta b { color: var(--ink); font-weight: 500; }
+
+/* ---- the machine ---- */
+.viewer-panel { gap: 16px; }
+.viewer {
+  position: relative;
+  background: var(--lamp-plate);
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  border-radius: var(--r-inner);
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+}
+@media (max-width: 640px) { .viewer { aspect-ratio: 4 / 3; } }
+.viewer canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.viewer canvas:active { cursor: grabbing; }
+.viewer-fallback[hidden] { display: none; }
+.viewer-fallback {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; text-align: center;
+  color: #a3a19c; font-size: 13px;
+}
+.views { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.views button { height: 32px; padding: 0 12px; font-size: 13px; }
+.legend {
+  display: flex; flex-wrap: wrap; gap: 4px 16px;
+  font-family: var(--f-mono); font-size: 12px; color: var(--ink-3);
+}
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+/* ---- tables ---- */
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-family: var(--f-mono); font-size: 14px; }
+th, td { text-align: left; padding: 8px 16px 8px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 12px; color: var(--ink-3); font-weight: 400; }
+tr:last-child td { border-bottom: none; }
+td.port { color: var(--ink-3); }
+td.word { font-variant-numeric: tabular-nums; }
+
+/* ---- commands ---- */
+.commands {
+  font-family: var(--f-mono);
+  font-size: 12px;
+  line-height: 20px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-inner);
+  padding: 16px;
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre;
+  margin: 0;
+  color: var(--ink-2);
+}
+button {
+  font-family: var(--f-body);
+  font-size: 14px;
+  font-weight: 500;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--r-control);
+  border: 1px solid transparent;
+  background: var(--ink);
+  color: var(--ground);
+  cursor: pointer;
+  transition: opacity 120ms var(--ease);
+}
+button:hover { opacity: 0.88; }
+button:active { transform: scale(0.99); }
+button.secondary {
+  background: var(--surface-2);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+button:disabled { opacity: 0.45; cursor: default; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.copied { font-size: 12px; color: var(--ink-2); }
+
+ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--ink-2); }
+ol.steps code, .lede code { font-size: 0.92em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; color: var(--ink); }
+
+.notes { display: grid; gap: 24px; grid-template-columns: 1fr; }
+@media (min-width: 720px) { .notes { grid-template-columns: 1fr 1fr; } }
+.note { display: flex; flex-direction: column; gap: 4px; }
+.note p { font-size: 13px; color: var(--ink-2); }
+
+footer { color: var(--ink-3); font-size: 12px; border-top: 1px solid var(--line); padding-top: 20px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="meta">HMAC-SHA1 · 6 digits · 30 second period</div>
+    <h1>Redstone Key Configurator</h1>
+    <p class="lede">
+      The authenticator is a redstone circuit — 9,819 logic cells, 262,000 redstone ticks per code.
+      It cannot know what time it is and it cannot read a secret from a text box, so both arrive on
+      levers. Paste your secret and this page works out which ones to flip.
+    </p>
+  </header>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Your secret</h2>
+      <span class="meta">Stays in this browser</span>
+    </div>
+    <div class="input-row">
+      <div class="field">
+        <label for="secret">TOTP secret</label>
+        <input type="text" id="secret" spellcheck="false" autocomplete="off"
+               value="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ">
+        <span class="hint" id="secret-hint"></span>
+      </div>
+      <div class="field">
+        <label for="format">Format</label>
+        <select id="format">
+          <option value="base32">Base32</option>
+          <option value="ascii">Plain text</option>
+          <option value="hex">Hex</option>
+        </select>
+        <span class="hint">Authenticator apps use Base32</span>
+      </div>
+      <div class="field">
+        <label for="counter-mode">Time step</label>
+        <select id="counter-mode">
+          <option value="now">Current time</option>
+          <option value="0">Fixed: counter 0</option>
+          <option value="1">Fixed: counter 1</option>
+        </select>
+        <span class="hint">Counter 0 is the RFC 4226 vector</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel wall-panel">
+    <div class="panel-head">
+      <h2>What the wall should read</h2>
+      <span class="meta">seg0 leftmost → seg5 rightmost</span>
+    </div>
+    <div class="wall" id="wall" role="img" aria-label="Expected six digit code"></div>
+    <div class="ticker" id="ticker" aria-hidden="true"></div>
+    <div class="wall-meta">
+      <span>code <b id="meta-code">——————</b></span>
+      <span>counter <b id="meta-counter">—</b></span>
+      <span id="meta-valid-wrap">expires in <b id="meta-valid">—</b></span>
+    </div>
+  </section>
+
+  <section class="panel viewer-panel">
+    <div class="panel-head">
+      <h2>The machine</h2>
+      <span class="meta" id="viewer-stats">loading</span>
+    </div>
+    <div class="viewer">
+      <canvas id="viewer-canvas"></canvas>
+      <div class="viewer-fallback" id="viewer-fallback">Loading the build…</div>
+    </div>
+    <div class="views">
+      <button type="button" class="secondary" data-view="iso">Whole build</button>
+      <button type="button" class="secondary" data-view="wall">The lamp wall</button>
+      <button type="button" class="secondary" data-view="top">From above</button>
+      <span class="meta">drag to turn · scroll to zoom · shift-drag to pan</span>
+    </div>
+    <div class="legend">
+      <span><i style="background:#722926"></i> redstone wire</span>
+      <span><i style="background:#8f9296"></i> repeaters</span>
+      <span><i style="background:#aa4736"></i> torches and levers</span>
+      <span><i style="background:#4c4a46"></i> structure</span>
+      <span><i style="background:#e8972c"></i> lit lamp</span>
+    </div>
+    <p class="hint">
+      The real build is 1,363,049 blocks in a 256 × 260 × 634 box. The bulk here is downsampled four
+      times and surface-culled so it will draw on a laptop; the lamp wall is every real lamp, lit from
+      the code above. Each segment on the wall is a 3 × 3 tile of lamps rather than a bar, so the digits
+      are blockier here than in the readout — this is the shape a player actually sees.
+    </p>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Your key, as the circuit takes it</h2>
+      <span class="meta">10 words · 320 levers</span>
+    </div>
+    <p style="color:var(--ink-2); max-width:62ch">
+      The key never enters the circuit as a key. It enters as two precomputed SHA-1 states —
+      <code>S_in = compress(IV, key ⊕ ipad)</code> and <code>S_out = compress(IV, key ⊕ opad)</code> —
+      which is why one build serves any secret, and why a code costs two compressions instead of four.
+    </p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Port</th><th>Value</th><th>Port</th><th>Value</th></tr>
+        </thead>
+        <tbody id="words-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Lever sequence</h2>
+      <span class="meta" id="cmd-count">—</span>
+    </div>
+    <pre class="commands" id="commands" tabindex="0"></pre>
+    <div class="btn-row">
+      <button id="copy-btn" type="button">Copy commands</button>
+      <button id="copy-words-btn" class="secondary" type="button">Copy the 10 words</button>
+      <span class="copied" id="copied" hidden>Copied</span>
+    </div>
+    <p class="hint">
+      Only the levers that need to be on are listed — a freshly loaded build has every lever off.
+      If you have already run a code, reload the build first or the leftover bits will corrupt the next one.
+    </p>
+  </section>
+
+  <section class="panel">
+    <h2>Running it</h2>
+    <ol class="steps">
+      <li>Start the server with <code>docker compose up -d --build</code> in the <code>bundle/</code> directory</li>
+      <li>Join <code>localhost:25565</code> with a Minecraft 1.20.4 client — your client is ordinary vanilla, only the server is special</li>
+      <li>Load the machine with <code>/load totp_core_keyin.litematic -c</code>, then fly to the lamp wall</li>
+      <li>Paste the lever sequence above into chat</li>
+      <li>Wait. The wall settles in about 20 seconds, then compare it with the digits on this page</li>
+    </ol>
+  </section>
+
+  <div class="notes">
+    <div class="note">
+      <h3>Your secret stays here</h3>
+      <p>
+        Everything on this page is computed in your browser — the SHA-1 compression, the code, the lever
+        list. There is no server to send a secret to, and nothing is stored between visits. Reading the
+        page source is the way to check that, and it is worth doing before you paste a real secret anywhere.
+      </p>
+    </div>
+    <div class="note">
+      <h3>It is slower than the window</h3>
+      <p>
+        A code takes roughly 17–25 seconds of real time to compute, against a 30 second step. You get a few
+        seconds of valid display before it expires. That is measured, not estimated — and in ordinary
+        vanilla Minecraft the same circuit would need about 7.3 hours per code.
+      </p>
+    </div>
+    <div class="note">
+      <h3>Why 320 levers</h3>
+      <p>
+        Ten 32-bit words, one lever per bit, plus 32 more for the time step. The alternative was baking
+        each key into its own circuit and re-synthesizing per user, which routes successfully only some of
+        the time, so every user would have been a coin flip.
+      </p>
+    </div>
+    <div class="note">
+      <h3>Verified with two keys</h3>
+      <p>
+        The build is checked against this exact algorithm on the real redstone engine — two different keys,
+        three counters each, every output bit asserted. Two keys matter: one key cannot distinguish a
+        working key input from a constant left baked into the circuit.
+      </p>
+    </div>
+  </div>
+
+  <footer>
+    Built with MineRTL (Verilog → redstone) and run on MCHPRS with Redpiler.
+    The secret shown by default is the RFC 4226 test key — at counter 0 the wall reads 755224.
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- SHA-1, with the compression function exposed ----------
+   Web Crypto can hash but cannot hand back an intermediate state, and the
+   intermediate state is exactly what the circuit needs: S_in and S_out are
+   compress(IV, key^ipad) and compress(IV, key^opad). So SHA-1 is implemented
+   here rather than borrowed. */
+const IV = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0];
+
+const rotl = (x, n) => ((x << n) | (x >>> (32 - n))) >>> 0;
+
+function compress(state, w16) {
+  const w = w16.slice(0, 16);
+  for (let i = 16; i < 80; i++) {
+    w[i] = rotl(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);
+  }
+  let [a, b, c, d, e] = state;
+  for (let i = 0; i < 80; i++) {
+    let f, k;
+    if (i < 20)      { f = (b & c) | (~b & d);            k = 0x5a827999; }
+    else if (i < 40) { f = b ^ c ^ d;                     k = 0x6ed9eba1; }
+    else if (i < 60) { f = (b & c) | (b & d) | (c & d);   k = 0x8f1bbcdc; }
+    else             { f = b ^ c ^ d;                     k = 0xca62c1d6; }
+    const t = (rotl(a, 5) + f + e + k + w[i]) >>> 0;
+    e = d; d = c; c = rotl(b, 30); b = a; a = t;
+  }
+  return [
+    (state[0] + a) >>> 0, (state[1] + b) >>> 0, (state[2] + c) >>> 0,
+    (state[3] + d) >>> 0, (state[4] + e) >>> 0,
+  ];
+}
+
+function blocksOf(bytes) {
+  const len = bytes.length;
+  const padded = new Uint8Array((((len + 8) >> 6) + 1) << 6);
+  padded.set(bytes);
+  padded[len] = 0x80;
+  const bits = len * 8;
+  const dv = new DataView(padded.buffer);
+  dv.setUint32(padded.length - 4, bits >>> 0);
+  dv.setUint32(padded.length - 8, Math.floor(bits / 2 ** 32));
+  const blocks = [];
+  for (let off = 0; off < padded.length; off += 64) {
+    const w = new Array(16);
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+    blocks.push(w);
+  }
+  return blocks;
+}
+
+function sha1(bytes) {
+  let state = IV;
+  for (const b of blocksOf(bytes)) state = compress(state, b);
+  const out = new Uint8Array(20);
+  const dv = new DataView(out.buffer);
+  state.forEach((v, i) => dv.setUint32(i * 4, v));
+  return out;
+}
+
+function normalizedKey(keyBytes) {
+  // HMAC's key schedule: hash if longer than the block, then zero-pad to 64.
+  const k = keyBytes.length > 64 ? sha1(keyBytes) : keyBytes;
+  const out = new Uint8Array(64);
+  out.set(k);
+  return out;
+}
+
+function padWords(k64, padByte) {
+  const w = new Array(16);
+  const dv = new DataView(k64.buffer, k64.byteOffset, 64);
+  for (let i = 0; i < 16; i++) w[i] = (dv.getUint32(i * 4) ^ padByte) >>> 0;
+  return w;
+}
+
+function keyStates(keyBytes) {
+  const k64 = normalizedKey(keyBytes);
+  return {
+    sin: compress(IV, padWords(k64, 0x36363636)),
+    sout: compress(IV, padWords(k64, 0x5c5c5c5c)),
+  };
+}
+
+function hmacSha1(keyBytes, msg) {
+  const k64 = normalizedKey(keyBytes);
+  const inner = new Uint8Array(64 + msg.length);
+  for (let i = 0; i < 64; i++) inner[i] = k64[i] ^ 0x36;
+  inner.set(msg, 64);
+  const innerHash = sha1(inner);
+  const outer = new Uint8Array(84);
+  for (let i = 0; i < 64; i++) outer[i] = k64[i] ^ 0x5c;
+  outer.set(innerHash, 64);
+  return sha1(outer);
+}
+
+function hotp(keyBytes, counter) {
+  const msg = new Uint8Array(8);
+  const dv = new DataView(msg.buffer);
+  dv.setUint32(0, Math.floor(counter / 2 ** 32));
+  dv.setUint32(4, counter >>> 0);
+  const h = hmacSha1(keyBytes, msg);
+  const off = h[19] & 0x0f;
+  const bin = ((h[off] & 0x7f) << 24 | h[off + 1] << 16 | h[off + 2] << 8 | h[off + 3]) >>> 0;
+  return bin % 1000000;
+}
+
+/* ---------- secret parsing ---------- */
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function parseSecret(raw, format) {
+  const s = raw.trim();
+  if (!s) throw new Error("Enter a secret to get started");
+  if (format === "ascii") return new TextEncoder().encode(s);
+  if (format === "hex") {
+    const hex = s.replace(/[\s:-]/g, "");
+    if (!/^[0-9a-fA-F]*$/.test(hex)) throw new Error("Hex secrets use 0–9 and a–f only");
+    if (hex.length % 2) throw new Error("Hex secrets need an even number of characters");
+    const out = new Uint8Array(hex.length / 2);
+    for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+    return out;
+  }
+  const clean = s.replace(/[\s-]/g, "").replace(/=+$/, "").toUpperCase();
+  if (!clean) throw new Error("Enter a secret to get started");
+  const bad = [...clean].find((ch) => B32.indexOf(ch) < 0);
+  if (bad) throw new Error(`"${bad}" is not a Base32 character — Base32 uses A–Z and 2–7`);
+  let bits = 0, value = 0;
+  const out = [];
+  for (const ch of clean) {
+    value = (value << 5) | B32.indexOf(ch);
+    bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  if (!out.length) throw new Error("That secret is too short to use");
+  return new Uint8Array(out);
+}
+
+/* ---------- the lamp wall ----------
+   Each segment is three lamp cells in a row, which is what the real display is
+   made of: MineRTL drives a 3x3 lamp tile per segment. Geometry is generated
+   from a lamp pitch rather than hand-authored path data, so the corners meet.
+
+   Ordinary (unmirrored) patterns: the physical wall renders each glyph
+   mirrored and main.v pre-mirrors to cancel that, so a viewer in game sees
+   normal digits left to right. This shows what they see. */
+const LAMP = 10, PITCH = 12, RUN = PITCH * 2 + LAMP;   /* 34 */
+const SEG_POS = {
+  a: [12, 0, "h"],
+  f: [0, 12, "v"],
+  b: [PITCH * 2 + LAMP + 12, 12, "v"],   /* 46 */
+  g: [12, PITCH * 2 + LAMP + 12, "h"],   /* 46 */
+  e: [0, 58, "v"],
+  c: [PITCH * 2 + LAMP + 12, 58, "v"],
+  d: [12, 92, "h"],
+};
+const SEGMENTS = ["a", "b", "c", "d", "e", "f", "g"];
+const DIGIT_SEGS = {
+  0: "abcdef", 1: "bc", 2: "abdeg", 3: "abcdg", 4: "bcfg",
+  5: "acdfg", 6: "acdefg", 7: "abc", 8: "abcdefg", 9: "abcdfg",
+};
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function buildWall(el) {
+  el.innerHTML = "";
+  const digits = [];
+  for (let d = 0; d < 6; d++) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 56 102");
+    svg.setAttribute("class", "digit");
+    svg.setAttribute("aria-hidden", "true");
+    const groups = {};
+    for (const name of SEGMENTS) {
+      const [x, y, dir] = SEG_POS[name];
+      const g = document.createElementNS(SVG_NS, "g");
+      g.setAttribute("class", "seg");
+      for (let i = 0; i < 3; i++) {
+        const cx = dir === "h" ? x + i * PITCH : x;
+        const cy = dir === "h" ? y : y + i * PITCH;
+        const cell = document.createElementNS(SVG_NS, "rect");
+        cell.setAttribute("x", cx); cell.setAttribute("y", cy);
+        cell.setAttribute("width", LAMP); cell.setAttribute("height", LAMP);
+        cell.setAttribute("rx", 2);
+        cell.setAttribute("class", "cell");
+        g.appendChild(cell);
+        // the lit filament inside the glass, so a lamp reads as a lamp
+        const core = document.createElementNS(SVG_NS, "rect");
+        core.setAttribute("x", cx + 3); core.setAttribute("y", cy + 3);
+        core.setAttribute("width", LAMP - 6); core.setAttribute("height", LAMP - 6);
+        core.setAttribute("rx", 1);
+        core.setAttribute("class", "cell-core");
+        g.appendChild(core);
+      }
+      svg.appendChild(g);
+      groups[name] = g;
+    }
+    el.appendChild(svg);
+    digits.push(groups);
+  }
+  return digits;
+}
+
+function showCode(digits, code) {
+  String(code).padStart(6, "0").split("").forEach((ch, i) => {
+    const on = DIGIT_SEGS[Number(ch)] || "";
+    for (const s of SEGMENTS) digits[i][s].classList.toggle("lit", on.includes(s));
+  });
+}
+
+function blankWall(digits) {
+  digits.forEach((g) => SEGMENTS.forEach((s) => g[s].classList.remove("lit")));
+}
+
+function buildTicker(el) {
+  el.innerHTML = "";
+  const ticks = [];
+  for (let i = 0; i < 30; i++) {
+    const t = document.createElement("span");
+    t.className = "tick";
+    el.appendChild(t);
+    ticks.push(t);
+  }
+  return ticks;
+}
+
+/* ---------- the physical wall's lit pattern ----------
+   Port segN is the Nth column FROM THE LEFT and each glyph is mirrored
+   left<->right: /load faces the viewer +z, and facing south puts east (+x) on
+   their left. main.v pre-mirrors to cancel that, so these are the patterns the
+   real lamps carry, and the 3D view (camera at -z, where a player stands)
+   shows them the right way round. Index i of the string is bit 6-i. */
+const MIRRORED = {
+  0: "1111110", 1: "0000110", 2: "1011011", 3: "1001111", 4: "0100111",
+  5: "1101101", 6: "1111101", 7: "1000110", 8: "1111111", 9: "1101111",
+};
+
+function wallSegments(code) {
+  const digits = String(code).padStart(6, "0");
+  const out = {};
+  for (let col = 0; col < 6; col++) {
+    const pat = MIRRORED[Number(digits[col])] || "0000000";
+    for (let bit = 0; bit < 7; bit++) out[`seg${col}[${bit}]`] = pat[6 - bit] === "1";
+  }
+  return out;
+}
+
+/* ---------- lever sequence ---------- */
+function leverLines(states, counter) {
+  const lines = [];
+  const words = [
+    ...states.sin.map((w, i) => [`sin${i}`, w]),
+    ...states.sout.map((w, i) => [`sout${i}`, w]),
+  ];
+  for (const [name, word] of words) {
+    for (let b = 0; b < 32; b++) {
+      if ((word >>> b) & 1) lines.push(`/lever ${name}[${b}] on`);
+    }
+  }
+  for (let b = 0; b < 32; b++) {
+    if (Math.floor(counter / 2 ** b) % 2) lines.push(`/lever counter[${b}] on`);
+  }
+  lines.push("/lever rst on", "/lever rst off", "/lever start on");
+  return lines;
+}
+
+/* ---------- wiring ---------- */
+const PERIOD = 30;
+const el = (id) => document.getElementById(id);
+const wallDigits = buildWall(el("wall"));
+const ticks = buildTicker(el("ticker"));
+
+let latest = { ok: false, commands: "", words: "" };
+
+function render() {
+  const mode = el("counter-mode").value;
+  const hint = el("secret-hint");
+  let keyBytes;
+  try {
+    keyBytes = parseSecret(el("secret").value, el("format").value);
+    hint.textContent = `${keyBytes.length} bytes`;
+    hint.classList.remove("bad");
+  } catch (err) {
+    hint.textContent = err.message;
+    hint.classList.add("bad");
+    blankWall(wallDigits);
+    ticks.forEach((t) => t.classList.remove("on"));
+    el("meta-code").textContent = "——————";
+    el("meta-counter").textContent = "—";
+    el("meta-valid").textContent = "—";
+    el("words-body").innerHTML = "";
+    el("commands").textContent = "";
+    el("cmd-count").textContent = "—";
+    latest = { ok: false, commands: "", words: "" };
+    el("copy-btn").disabled = true;
+    el("copy-words-btn").disabled = true;
+    return;
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const counter = mode === "now" ? Math.floor(nowSec / PERIOD) : Number(mode);
+  const code = hotp(keyBytes, counter);
+  const states = keyStates(keyBytes);
+
+  showCode(wallDigits, code);
+  if (viewer && viewer.ok) viewer.setSegments(wallSegments(code));
+  el("meta-code").textContent = String(code).padStart(6, "0");
+  el("meta-counter").textContent = counter.toLocaleString("en-US");
+
+  if (mode === "now") {
+    const left = PERIOD - (nowSec % PERIOD);
+    el("meta-valid").textContent = `${left}s`;
+    el("meta-valid-wrap").hidden = false;
+    ticks.forEach((t, i) => t.classList.toggle("on", i < left));
+  } else {
+    el("meta-valid-wrap").hidden = true;
+    ticks.forEach((t) => t.classList.add("on"));
+  }
+
+  const hex = (w) => "0x" + (w >>> 0).toString(16).padStart(8, "0");
+  el("words-body").innerHTML = states.sin.map((w, i) => `
+    <tr>
+      <td class="port">sin${i}</td><td class="word">${hex(w)}</td>
+      <td class="port">sout${i}</td><td class="word">${hex(states.sout[i])}</td>
+    </tr>`).join("");
+
+  const lines = leverLines(states, counter);
+  el("commands").textContent = lines.join("\n");
+  el("cmd-count").textContent = `${lines.length} commands`;
+
+  latest = {
+    ok: true,
+    commands: lines.join("\n"),
+    words: states.sin.map((w, i) => `sin${i} ${hex(w)}`).concat(
+      states.sout.map((w, i) => `sout${i} ${hex(states.sout[i])}`)).join("\n"),
+  };
+  el("copy-btn").disabled = false;
+  el("copy-words-btn").disabled = false;
+}
+
+async function copy(text) {
+  const flag = el("copied");
+  try {
+    await navigator.clipboard.writeText(text);
+    flag.textContent = "Copied";
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(el("commands"));
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    flag.textContent = "Selected — press Ctrl+C";
+  }
+  flag.hidden = false;
+  setTimeout(() => { flag.hidden = true; }, 2000);
+}
+
+el("secret").addEventListener("input", render);
+el("format").addEventListener("change", render);
+el("counter-mode").addEventListener("change", render);
+el("copy-btn").addEventListener("click", () => latest.ok && copy(latest.commands));
+el("copy-words-btn").addEventListener("click", () => latest.ok && copy(latest.words));
+
+let viewer = null;
+(async () => {
+  const canvas = el("viewer-canvas");
+  const fallback = el("viewer-fallback");
+  try {
+    const { mountVoxelViewer } = await import("./voxel.js");
+    const v = await mountVoxelViewer(canvas, {
+      metaUrl: "./model.json",
+      background: [0.106, 0.102, 0.098],
+      lampColor: [0.91, 0.592, 0.173],
+    });
+    if (!v.ok) throw new Error(v.reason);
+    viewer = v;
+    fallback.hidden = true;
+    el("viewer-stats").textContent =
+      `${v.stats.blocks.toLocaleString("en-US")} blocks · ${v.stats.cells.toLocaleString("en-US")} cells drawn`;
+    for (const b of document.querySelectorAll("[data-view]")) {
+      b.addEventListener("click", () => v.view(b.dataset.view));
+    }
+    render();
+  } catch (err) {
+    fallback.textContent = `The 3D view could not start: ${err.message}`;
+    el("viewer-stats").textContent = "unavailable";
+  }
+})();
+
+render();
+setInterval(() => { if (el("counter-mode").value === "now") render(); }, 1000);
+
+/* Self-check against the RFC 4226 vectors. A wrong page is worse than no page:
+   if this ever fails, the numbers above cannot be trusted and the reader should
+   know rather than copy bad lever settings into a circuit. */
+(function selfTest() {
+  const key = new TextEncoder().encode("12345678901234567890");
+  const expected = [755224, 287082, 359152, 969429, 338314, 254676, 287922, 162583, 399871, 520489];
+  const bad = expected.findIndex((want, i) => hotp(key, i) !== want);
+  if (bad >= 0) {
+    const banner = document.createElement("p");
+    banner.textContent =
+      `This page is computing TOTP incorrectly (RFC 4226 vector ${bad} failed). Do not trust these values.`;
+    banner.style.cssText =
+      "background:var(--accent);color:#fff;padding:12px 16px;margin:0;border-radius:10px;font-weight:500";
+    document.querySelector(".wrap").prepend(banner);
+  }
+})();
+</script>
+</body>
+</html>

@@ -13,3 +13,6 @@ headless_bin*/
 build/macro_cache/
 bot/screenshots/
 *.log
+
+# unslop working renders (regenerate with bot/shot_unslop.js)
+unslop/
