@@ -127,18 +127,36 @@ export async function mountVoxelViewer(canvas, opts) {
   // binary: only standard web media types are servable where this page is
   // published, and application/octet-stream is not one of them.
   const meta = await (await fetch(opts.metaUrl)).json();
-  const bin = Uint8Array.from(atob(meta.data), (c) => c.charCodeAt(0));
-  const raw = new DataView(bin.buffer);
 
-  const step = meta.step;
-  const cellCount = meta.cellCount;
-  const lampCount = meta.lampCount;
+  const b64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  async function gunzip(bytes) {
+    if (typeof DecompressionStream !== "function") {
+      throw new Error("this browser cannot inflate the model (no DecompressionStream)");
+    }
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
 
-  // Instance buffers: the decimated bulk, then the full-resolution lamps.
-  const total = cellCount + lampCount;
-  const offsets = new Float32Array(total * 3);
-  const classes = new Float32Array(total);
-  const lit = new Float32Array(total);
+  /* Two payload formats:
+       packed-v1  full resolution, one 32-bit word per block (x:9 y:9 z:10
+                  class:3), gzipped — 1.36M blocks is too much at 7 bytes each
+       (legacy)   the decimated export, 7 bytes per cell plus a lamp list    */
+  const packed = meta.format === "packed-v1";
+  let raw, cellCount, lampCount, step;
+
+  if (packed) {
+    const words = new Uint32Array((await gunzip(b64(meta.gzipBase64))).buffer);
+    raw = words;
+    cellCount = meta.count;
+    lampCount = 0;                       // lamps live inline, found below
+    step = meta.step || 1;
+  } else {
+    const bin = b64(meta.data);
+    raw = new DataView(bin.buffer);
+    cellCount = meta.cellCount;
+    lampCount = meta.lampCount;
+    step = meta.step;
+  }
 
   const mid = [
     (meta.min[0] + meta.max[0]) / 2,
@@ -146,31 +164,62 @@ export async function mountVoxelViewer(canvas, opts) {
     (meta.min[2] + meta.max[2]) / 2,
   ];
 
-  let p = 0;
-  for (let i = 0; i < cellCount; i++) {
-    const gx = raw.getInt16(p, true), gy = raw.getInt16(p + 2, true), gz = raw.getInt16(p + 4, true);
-    classes[i] = raw.getUint8(p + 6);
-    p += 7;
-    offsets[i * 3]     = gx * step + step / 2 - mid[0];
-    offsets[i * 3 + 1] = gy * step + step / 2 - mid[1];
-    offsets[i * 3 + 2] = gz * step + step / 2 - mid[2];
+  // Lamps are drawn as their own instanced pass so they can be lit without
+  // touching the rest, so the bulk goes first and the lamps after it.
+  let offsets, classes, lampAt = new Map();
+
+  if (packed) {
+    const n = cellCount;
+    const [ox, oy, oz] = meta.origin;
+    let lamps = 0;
+    for (let i = 0; i < n; i++) if ((raw[i] >>> 28 & 0x7) === 5) lamps++;
+    lampCount = lamps;
+    cellCount = n - lamps;
+    offsets = new Float32Array(n * 3);
+    classes = new Float32Array(n);
+    let b = 0, l = cellCount;            // bulk fills forward, lamps after it
+    for (let i = 0; i < n; i++) {
+      const w = raw[i];
+      const x = (w & 0x1FF) + ox;
+      const y = (w >>> 9 & 0x1FF) + oy;
+      const z = (w >>> 18 & 0x3FF) + oz;
+      const cls = w >>> 28 & 0x7;
+      const slot = cls === 5 ? l++ : b++;
+      classes[slot] = cls;
+      offsets[slot * 3]     = x - mid[0];
+      offsets[slot * 3 + 1] = y - mid[1];
+      offsets[slot * 3 + 2] = z - mid[2];
+      if (cls === 5) lampAt.set(`${x},${y},${z}`, slot);
+    }
+  } else {
+    const total = cellCount + lampCount;
+    offsets = new Float32Array(total * 3);
+    classes = new Float32Array(total);
+    let p = 0;
+    for (let i = 0; i < cellCount; i++) {
+      const gx = raw.getInt16(p, true), gy = raw.getInt16(p + 2, true), gz = raw.getInt16(p + 4, true);
+      classes[i] = raw.getUint8(p + 6);
+      p += 7;
+      offsets[i * 3]     = gx * step + step / 2 - mid[0];
+      offsets[i * 3 + 1] = gy * step + step / 2 - mid[1];
+      offsets[i * 3 + 2] = gz * step + step / 2 - mid[2];
+    }
+    for (let i = 0; i < lampCount; i++) {
+      const x = raw.getInt16(p, true), y = raw.getInt16(p + 2, true), z = raw.getInt16(p + 4, true);
+      p += 6;
+      const inst = cellCount + i;
+      classes[inst] = 5;
+      offsets[inst * 3]     = x - mid[0];
+      offsets[inst * 3 + 1] = y - mid[1];
+      offsets[inst * 3 + 2] = z - mid[2];
+      lampAt.set(`${x},${y},${z}`, inst);
+    }
   }
-  // lamp index -> instance, so segments can be lit by name later
-  const lampAt = new Map();
-  for (let i = 0; i < lampCount; i++) {
-    const x = raw.getInt16(p, true), y = raw.getInt16(p + 2, true), z = raw.getInt16(p + 4, true);
-    p += 6;
-    const inst = cellCount + i;
-    classes[inst] = 5;
-    offsets[inst * 3]     = x - mid[0];
-    offsets[inst * 3 + 1] = y - mid[1];
-    offsets[inst * 3 + 2] = z - mid[2];
-    lampAt.set(`${x},${y},${z}`, inst);
-  }
+  const lit = new Float32Array(cellCount + lampCount);
 
   // Each segment drives its 3x3 tile, anchored at the lower-left lamp.
   const segInstances = {};
-  for (const [name, [ax, ay, az]] of Object.entries(meta.segments || {})) {
+  for (const [name, [ax, ay, az]] of Object.entries(meta.lamps || meta.segments || {})) {
     const list = [];
     for (let dx = 0; dx < 3; dx++) {
       for (let dy = 0; dy < 3; dy++) {
@@ -328,7 +377,7 @@ export async function mountVoxelViewer(canvas, opts) {
 
     gl.bindVertexArray(vao);
     gl.uniform1f(uBulkDim, cam.bulkDim);
-    gl.uniform1f(uScale, step * 0.92);
+    gl.uniform1f(uScale, step > 1 ? step * 0.92 : 1.0);
     gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, cellCount);
 
     if (gateVao && gatesVisible) {
@@ -392,7 +441,7 @@ export async function mountVoxelViewer(canvas, opts) {
 
   return {
     ok: true,
-    stats: { cells: cellCount, lamps: lampCount, blocks: meta.totalBlocks, step },
+    stats: { cells: cellCount, lamps: lampCount, blocks: meta.totalBlocks || (cellCount + lampCount), step },
     /* Light the wall from a six digit code, using the same mirrored patterns
        main.v drives: port segN is the Nth column from the left. */
     setSegments(segOn) {
