@@ -1,22 +1,26 @@
 const { chromium } = require('playwright');
 (async () => {
-  const b = await chromium.launch({ args: ['--no-sandbox'] });
-  const p = await b.newPage({ viewport: { width: 980, height: 900 }, colorScheme: 'dark' });
-  const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto(process.env.URL + '#fn-minertl', { waitUntil: 'domcontentloaded' });
-  await p.waitForTimeout(2000);
-  const out = await p.evaluate(() => {
-    const note = document.getElementById('fn-minertl');
-    const strong = note.querySelector('strong');
-    return {
-      targeted: note.matches(':target'),
-      strongColor: getComputedStyle(strong).color,
-      noteColor: getComputedStyle(note).color,
-      markers: [...document.querySelectorAll('.fnref')].map(a =>
-        a.textContent + '->' + a.getAttribute('href') + (document.querySelector(a.getAttribute('href')) ? ' ok' : ' BROKEN')),
-    };
+  const b = await chromium.launch({ args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const p = await b.newPage({ viewport: { width: 1600, height: 1100 }, colorScheme: 'light' });
+  await p.goto(process.env.URL + '_white.html', { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => document.getElementById('viewer-stats').textContent !== 'loading',
+                          { timeout: 120000, polling: 500 });
+  // hide the page chrome so only the machine is in frame
+  await p.evaluate(() => {
+    for (const sel of ['.overlay-controls', '.overlay-views', '.overlay-readout']) {
+      const el = document.querySelector(sel); if (el) el.style.display = 'none';
+    }
+    const v = document.querySelector('.viewer');
+    v.style.border = 'none'; v.style.borderRadius = '0';
+    v.scrollIntoView({ block: 'center' });
   });
-  console.log(JSON.stringify(out, null, 1));
-  console.log('errors:', errs.slice(0, 2));
+  await p.waitForTimeout(25000);
+  await (await p.$('#viewer-canvas')).screenshot({ path: '/out/machine-white-iso.png', timeout: 120000 });
+  console.log('iso captured');
+  // and one looking straight at the lamp wall
+  await p.evaluate(() => document.querySelector('.iconbtn[data-view="wall"]')?.click());
+  await p.waitForTimeout(25000);
+  await (await p.$('#viewer-canvas')).screenshot({ path: '/out/machine-white-wall.png', timeout: 120000 });
+  console.log('wall captured');
   await b.close();
 })();

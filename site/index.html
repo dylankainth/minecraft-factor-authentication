@@ -194,6 +194,40 @@
       max-width: 62ch;
     }
 
+    .masthead-split {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    /* side by side once there is room for the text to keep a sane measure */
+    @media (min-width: 900px) {
+      .masthead-split { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 32px; }
+    }
+
+    .masthead-split .lede { max-width: 62ch; }
+
+    .hero-shot {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hero-shot img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      /* the shot is mostly sky and saturated wool, so it needs a ground of
+         its own rather than floating on the page colour */
+      background: var(--surface-2);
+    }
+
+    .hero-shot figcaption { text-align: left; }
+
     section.panel {
       background: var(--surface);
       border: 1px solid var(--line);
@@ -1214,7 +1248,8 @@
     <header class="masthead">
       <!-- <div class="meta">HMAC-SHA1 · 6 digits · 30 second period</div> -->
       <h1>The M in MFA Stands for Minecraft</h1>
-      <p class="lede">
+      <div class="masthead-split">
+        <p class="lede">
         This project turns the TOTP Multi-Factor Authentication algorithm and implements it in Minecraft Redstone.
         It uses 9,819 logic cells along with 262,000 ticks of time to calculate one TOTP 6-digit code.
         <br>
@@ -1226,6 +1261,12 @@
         The output is a 6-digit code that changes every 30 seconds. This project implements the same algorithm using
         Minecraft's redstone mechanics, allowing you to generate TOTP codes within the game.
       </p>
+        <figure class="hero-shot">
+          <img src="machine.webp" width="1100" height="622" decoding="async"
+               alt="The circuit in game: a dense wall of coloured wool and redstone, hundreds of blocks across.">
+          <figcaption class="hint">The machine in the world, seen from the front.</figcaption>
+        </figure>
+      </div>
     </header>
 
     <section class="panel">
