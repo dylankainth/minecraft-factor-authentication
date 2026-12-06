@@ -1452,16 +1452,23 @@ flowchart LR
         <h2>Lever sequence</h2>
         <span class="meta" id="cmd-count">—</span>
       </div>
-      <pre class="commands" id="commands" tabindex="0"></pre>
+      <p class="hint" style="max-width:68ch">
+          This is how the key and the time step physically get into the machine: paste these into the
+          game's chat and each line flips one lever. Most of them set the bits of <code>S_in</code> and
+          <code>S_out</code>, a handful set the counter, and the last three reset the circuit and start
+          it running. Only the bits that need to be <em>on</em> appear, which is why the count is around
+          half of the 352 levers rather than all of them.
+        </p>
+        <pre class="commands" id="commands" tabindex="0"></pre>
       <div class="btn-row">
         <button id="copy-btn" type="button">Copy commands</button>
         <button id="copy-words-btn" class="secondary" type="button">Copy the 10 words</button>
         <span class="copied" id="copied" hidden>Copied</span>
       </div>
       <p class="hint">
-        Only the levers that need to be on are listed — a freshly loaded build has every lever off.
-        If you have already run a code, reload the build first or the leftover bits will corrupt the next one.
-      </p>
+          A freshly loaded build has every lever off. If you have already run a code, reload the build
+          first or the leftover bits will corrupt the next one.
+        </p>
     </section>
 
     <section class="panel">
