@@ -457,6 +457,9 @@ each digit through a standard seven-segment lookup, exposing `seg0`–`seg5` (`s
 significant digit, `seg0` = rightmost). Icarus Verilog simulation confirms all 10 RFC 4226 vectors' digit
 patterns are correct in the testbench.
 
+![Six-digit seven-segment display showing 755224](docs/Screenshot%202026-12-05%20145339.png)
+*The display in-game, showing the code 755224 on six physical seven-segment digits made of redstone lamps.*
+
 **Root cause of the first attempt silently placing no lamps at all.** MineRTL's `output_pin_targets`
 mechanism (`--output-pin-targets-json`) accepts a target as either a plain `(x, y)` — which just routes a
 bare wire to that cell, no lamp block — or `{"x":…, "y":…, "tile": 3}`, which places a real 3×3 block of
