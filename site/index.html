@@ -35,6 +35,12 @@
       --line-strong: rgba(23, 23, 22, 0.14);
       --accent: #a8352a;
 
+      /* inline code sits on panels, on the raised input surface and inside
+         the try boxes, so its ground is a wash of the ink rather than a
+         fixed colour that would vanish on one of them. */
+      --code-bg: rgba(23, 23, 22, 0.055);
+      --code-border: rgba(23, 23, 22, 0.11);
+
       /* The signature pair. Amber is lamp light, off is dark glass. The wall keeps
      these values in both themes: it is a lit object, not a page surface, and on
      a light plate the unlit lamps compete with the lit ones until the digits
@@ -67,6 +73,8 @@
         --line: rgba(237, 237, 235, 0.09);
         --line-strong: rgba(237, 237, 235, 0.16);
         --accent: #e0695c;
+        --code-bg: rgba(237, 237, 235, 0.075);
+        --code-border: rgba(237, 237, 235, 0.14);
       }
     }
 
@@ -80,6 +88,8 @@
       --line: rgba(237, 237, 235, 0.09);
       --line-strong: rgba(237, 237, 235, 0.16);
       --accent: #e0695c;
+      --code-bg: rgba(237, 237, 235, 0.075);
+      --code-border: rgba(237, 237, 235, 0.14);
     }
 
     * {
@@ -147,10 +157,23 @@
       text-underline-offset: 2px;
     }
 
-    code,
     .mono {
       font-family: var(--f-mono);
       font-variant-numeric: tabular-nums;
+    }
+
+    code {
+      font-family: var(--f-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.9em;
+      /* full-strength ink against prose set in --ink-2, so it reads as a
+         thing being named rather than a word being emphasised */
+      color: var(--ink);
+      background: var(--code-bg);
+      border: 1px solid var(--code-border);
+      border-radius: 5px;
+      padding: 1px 6px;
+      white-space: nowrap;
     }
 
     .meta {
@@ -760,6 +783,56 @@
       border-color: transparent;
     }
 
+    .derive {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      counter-reset: derive;
+    }
+
+    .derive li {
+      display: grid;
+      grid-template-columns: 128px minmax(0, auto) 1fr;
+      gap: 12px;
+      align-items: baseline;
+      padding: 7px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    @media (max-width: 640px) {
+      .derive li {
+        grid-template-columns: 1fr;
+        gap: 2px;
+      }
+    }
+
+    .derive .k {
+      font-family: var(--f-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .derive .v {
+      font-family: var(--f-mono);
+      font-size: 13px;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* the last row is the answer, so it carries the lamp colour the wall uses */
+    .derive .v.lit {
+      color: var(--lamp-on);
+    }
+
+    .derive .n {
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
     .pipe {
       display: flex;
       flex-direction: column;
@@ -917,15 +990,6 @@
       flex-direction: column;
       gap: 8px;
       color: var(--ink-2);
-    }
-
-    ol.steps code,
-    .lede code {
-      font-size: 0.92em;
-      background: var(--surface-2);
-      padding: 1px 5px;
-      border-radius: 4px;
-      color: var(--ink);
     }
 
     .notes {
@@ -1138,7 +1202,7 @@
         <div class="step">
           <h3>"All Things Must Pass" - George Harrison</h3>
           <p>
-            <strong></strong>MFA Implements time as another factor</strong> along with the secret key. The reason is so
+            <strong>MFA Implements time as another factor</strong> along with the secret key. The reason is so
             that the code changes
             every 30 seconds, making it useless to an attacker after that time window. This prevents replay attacks,
             where an attacker could use a previously intercepted code to gain access.
@@ -1168,11 +1232,11 @@
         </div>
 
         <div class="step">
-          <h3>Hashing <em>with</em> a key: HMAC</h3>
+          <h3>HMAC-book pro</h3>
           <p>
-            Hashing the counter on its own would be useless — everyone knows the time, so everyone would
+            Hashing the counter on its own would be useless: everyone knows the time, so everyone would
             get the same answer. The secret has to go in too. The obvious move, hashing the secret and
-            the counter glued together, has a known weakness: for hashes built like SHA-1, seeing one
+            the counter glued together won't work since for hashes built like SHA-1, seeing one
             answer lets an attacker compute the answer for a longer message without knowing the secret.
           </p>
           <p>
@@ -1181,55 +1245,82 @@
             that result. Two fixed patterns, <code>ipad</code> and <code>opad</code>, make the two mixes
             differ.
           </p>
-          <p class="aside">
-            This is the part the standard pins down exactly, so that a phone, a website and a pile of
-            redstone all compute the same thing.
-          </p>
         </div>
 
         <div class="step">
-          <h3>Squeezing 160 bits into six digits</h3>
+          <h3>(Grand) Truncation (Road)</h3>
           <p>
             The hash gives twenty bytes and a person has to type six digits. The standard does not take
-            the first few — it uses the hash to choose which part of itself to read, so no fixed region
+            the first few: it uses the hash to choose which part of itself to read, so no fixed region
             of the output is ever the one that matters.
           </p>
           <p>
             The last four bits of the last byte give a number from 0 to 15: an offset. Read the four
             bytes starting there, clear the top bit so the number cannot come out negative, then take
-            the remainder on division by a million. Six digits.
+            the remainder on division by a million: produces six digits.
           </p>
           <div class="try">
-            <label>Your current digest. The lit bytes are the ones that become the code</label>
+            <label>Your current digest, and the six digits being squeezed out of it</label>
             <div class="bytes" id="teach-bytes"></div>
-            <div class="digest-out" id="teach-trunc">&mdash;</div>
+            <ol class="derive">
+              <li>
+                <span class="k">last byte</span>
+                <span class="v" id="d-last">&mdash;</span>
+                <span class="n">its low four bits are the only thing that chooses where to read</span>
+              </li>
+              <li>
+                <span class="k">offset</span>
+                <span class="v" id="d-offset">&mdash;</span>
+                <span class="n">so start reading here, counting from the left</span>
+              </li>
+              <li>
+                <span class="k">four bytes</span>
+                <span class="v" id="d-four">&mdash;</span>
+                <span class="n">the lit ones above, most significant first</span>
+              </li>
+              <li>
+                <span class="k">clear top bit</span>
+                <span class="v" id="d-mask">&mdash;</span>
+                <span class="n">drops the sign bit, so the result cannot come out negative</span>
+              </li>
+              <li>
+                <span class="k">as a number</span>
+                <span class="v" id="d-number">&mdash;</span>
+                <span class="n">thirty-one bits, far more than six digits worth</span>
+              </li>
+              <li>
+                <span class="k">mod 1,000,000</span>
+                <span class="v" id="d-mod">&mdash;</span>
+                <span class="n">keep the remainder, which is what trims it to six digits</span>
+              </li>
+              <li>
+                <span class="k">pad to six</span>
+                <span class="v lit" id="d-code">&mdash;</span>
+                <span class="n">leading zeros matter: 001234 is a valid code</span>
+              </li>
+            </ol>
           </div>
         </div>
 
         <div class="step">
-          <h3>What the redstone actually does</h3>
+          <h3>Precomputing</h3>
           <p>
-            SHA-1 eats its input in sixty-four byte chunks, and each chunk costs one
-            <strong>compression</strong>: eighty rounds of mixing applied to five thirty-two-bit
-            registers. One HMAC needs four chunks — the key and the counter for the inner hash, the key
+            SHA-1 eats its input in 64 byte chunks, and each chunk costs 1
+            <strong>compression</strong>: 80 of mixing applied to 5 x 32-bit
+            registers. One HMAC needs 4 chunks: the key and the counter for the inner hash, the key
             and the inner result for the outer one.
           </p>
           <p>
-            Two of those four are nothing but your key, padded out, and your key never changes. Their
+            2/4 are nothing but your key, padded out, and your key never changes. Their
             answers are therefore always identical, so this page works them out <strong>once</strong>
             and hands the machine the results: ten thirty-two-bit numbers, <code>S_in</code> and
             <code>S_out</code>. They are the key, as far as the redstone is concerned.
           </p>
           <p>
             The circuit starts each hash already holding one of them, so it runs
-            <strong>two compressions instead of four</strong> — a hundred and sixty rounds rather than
-            three hundred and twenty. And because the key arrives on levers instead of being built into
+            <strong>two compressions instead of four</strong>: 160 rounds rather than
+            320. And because the key arrives on levers instead of being built into
             the wiring, <strong>one machine serves any secret</strong>.
-          </p>
-          <p class="aside">
-            One round is one clock cycle here, so those hundred and sixty rounds are a hundred and sixty
-            of the hundred and sixty-eight cycles a code takes. Press start on the viewer above and you
-            are watching them go past.
           </p>
         </div>
       </div>
@@ -2078,7 +2169,6 @@ flowchart LR
 
       /* step 5: dynamic truncation, on the real digest */
       const grid = el("teach-bytes");
-      const trunc = el("teach-trunc");
       const cells = [];
       for (let i = 0; i < 20; i++) {
         const cell = document.createElement("span");
@@ -2087,18 +2177,23 @@ flowchart LR
       }
 
       window.showTruncation = function (digest, code) {
+        const hx = (b) => b.toString(16).padStart(2, "0");
         const offset = digest[19] & 0x0f;
         for (let i = 0; i < 20; i++) {
-          cells[i].textContent = digest[i].toString(16).padStart(2, "0");
+          cells[i].textContent = hx(digest[i]);
           cells[i].classList.toggle("offset", i === 19);
           cells[i].classList.toggle("picked", i >= offset && i < offset + 4);
         }
-        const raw = ((digest[offset] & 0x7f) << 24 | digest[offset + 1] << 16
-          | digest[offset + 2] << 8 | digest[offset + 3]) >>> 0;
-        trunc.textContent =
-          "last byte " + digest[19].toString(16).padStart(2, "0") + " → offset " + offset
-          + " · four bytes → " + raw.toLocaleString("en-US")
-          + " · mod 1,000,000 → " + String(code).padStart(6, "0");
+        const four = [0, 1, 2, 3].map((k) => digest[offset + k]);
+        const raw = ((four[0] & 0x7f) << 24 | four[1] << 16 | four[2] << 8 | four[3]) >>> 0;
+        const set = (id, text) => { el(id).textContent = text; };
+        set("d-last", `${hx(digest[19])} → low bits ${(digest[19] & 0x0f).toString(2).padStart(4, "0")}`);
+        set("d-offset", String(offset));
+        set("d-four", four.map(hx).join(" "));
+        set("d-mask", `${hx(four[0])} & 7f = ${hx(four[0] & 0x7f)}`);
+        set("d-number", raw.toLocaleString("en-US"));
+        set("d-mod", (raw % 1000000).toLocaleString("en-US"));
+        set("d-code", String(code).padStart(6, "0"));
       };
 
       /* step 2: the clock, kept honest against the real counter */
