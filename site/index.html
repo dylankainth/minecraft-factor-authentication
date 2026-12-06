@@ -630,11 +630,12 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      align-items: center;
+      align-items: stretch;
     }
 
     .diagram pre.mermaid {
       margin: 0;
+      width: 100%;
       font-family: var(--f-mono);
       font-size: 12px;
       color: var(--ink-3);
@@ -645,6 +646,8 @@
     .diagram svg {
       max-width: 100%;
       height: auto;
+      display: block;
+      margin: 0 auto;
     }
 
     .diagram figcaption {
@@ -666,7 +669,7 @@
       gap: 12px;
     }
 
-    .step > h3 {
+    .step>h3 {
       display: flex;
       align-items: baseline;
       gap: 10px;
@@ -674,7 +677,7 @@
 
     /* The number is real information here: these happen in order, and step 5
        cannot be understood before step 3. */
-    .step > h3::before {
+    .step>h3::before {
       counter-increment: step;
       content: counter(step);
       font-family: var(--f-mono);
@@ -686,8 +689,16 @@
       flex: 0 0 auto;
     }
 
-    .step p { color: var(--ink-2); max-width: 68ch; }
-    .step .aside { font-size: 13px; color: var(--ink-3); max-width: 68ch; }
+    .step p {
+      color: var(--ink-2);
+      max-width: 68ch;
+    }
+
+    .step .aside {
+      font-size: 13px;
+      color: var(--ink-3);
+      max-width: 68ch;
+    }
 
     .try {
       background: var(--surface-2);
@@ -699,7 +710,10 @@
       gap: 12px;
     }
 
-    .try label { font-size: 12px; color: var(--ink-3); }
+    .try label {
+      font-size: 12px;
+      color: var(--ink-3);
+    }
 
     .digest-out {
       font-family: var(--f-mono);
@@ -751,7 +765,9 @@
     }
 
     @media (max-width: 640px) {
-      .bytes { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+      .bytes {
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+      }
     }
 
     .bytes span {
@@ -762,11 +778,19 @@
       border: 1px solid var(--line);
       color: var(--ink-3);
       transition: background-color 250ms var(--ease), color 250ms var(--ease),
-                  border-color 250ms var(--ease);
+        border-color 250ms var(--ease);
     }
 
-    .bytes span.offset { border-color: var(--accent); color: var(--accent); }
-    .bytes span.picked { background: var(--lamp-on); color: #171716; border-color: transparent; }
+    .bytes span.offset {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .bytes span.picked {
+      background: var(--lamp-on);
+      color: #171716;
+      border-color: transparent;
+    }
 
     .pipe {
       display: flex;
@@ -784,7 +808,10 @@
     }
 
     @media (max-width: 640px) {
-      .pipe-row { grid-template-columns: 1fr; gap: 4px; }
+      .pipe-row {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
     }
 
     .pipe-row .what {
@@ -793,8 +820,15 @@
       color: var(--ink);
     }
 
-    .pipe-row .how { font-size: 13px; color: var(--ink-2); }
-    .pipe-row .how em { color: var(--ink-3); font-style: normal; }
+    .pipe-row .how {
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+
+    .pipe-row .how em {
+      color: var(--ink-3);
+      font-style: normal;
+    }
 
     .warnbox {
       border-left: 2px solid var(--accent);
@@ -804,7 +838,10 @@
       gap: 6px;
     }
 
-    .warnbox p { font-size: 13px; color: var(--ink-2); }
+    .warnbox p {
+      font-size: 13px;
+      color: var(--ink-2);
+    }
 
     /* ---- tables ---- */
     .table-scroll {
@@ -1107,7 +1144,6 @@
     <section class="panel">
       <div class="panel-head">
         <h2>How does it work?</h2>
-        <span class="meta">no cryptography assumed</span>
       </div>
 
       <div class="steps-list">
@@ -1240,13 +1276,19 @@
       <div class="table-scroll">
         <table>
           <thead>
-            <tr><th>Port</th><th>Value</th><th>Port</th><th>Value</th></tr>
+            <tr>
+              <th>Port</th>
+              <th>Value</th>
+              <th>Port</th>
+              <th>Value</th>
+            </tr>
           </thead>
           <tbody id="words-body"></tbody>
         </table>
       </div>
 
-      <figure class="diagram"><pre class="mermaid">
+      <figure class="diagram">
+        <pre class="mermaid">
 flowchart TB
   subgraph browser["Computed in your browser"]
     direction TB
@@ -2021,11 +2063,27 @@ flowchart LR
             startOnLoad: false, securityLevel: "strict",
             theme: "base", themeVariables: tokens(),
             // labels are kept to one line because strict mode strips <br/>
-            flowchart: { htmlLabels: false, useMaxWidth: true, padding: 12 }
+            flowchart: {
+              htmlLabels: false, useMaxWidth: true, padding: 14,
+              nodeSpacing: 40, rankSpacing: 52
+            }
           });
           for (let i = 0; i < figs.length; i++) {
             const { svg } = await mermaid.render(`diagram-${i}`, sources[i]);
             figs[i].innerHTML = svg;
+            // Mermaid caps the drawing at its own natural size, which leaves a
+            // flowchart of short labels looking postage-stamp sized. Scale it
+            // off the viewBox so the aspect ratio is kept and it still cannot
+            // overflow the panel.
+            const el = figs[i].querySelector("svg");
+            const box = el?.viewBox?.baseVal;
+            if (box && box.width) {
+              el.removeAttribute("width");
+              el.removeAttribute("height");
+              el.style.maxWidth = "none";
+              el.style.width = `min(100%, ${Math.round(box.width * 1.15)}px)`;
+              el.style.height = "auto";
+            }
           }
         } catch (err) {
           figs.forEach((f, i) => { f.textContent = sources[i]; });
