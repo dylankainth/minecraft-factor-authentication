@@ -1,0 +1,9 @@
+# The driver: computes the TOTP time step, sets it on the circuit's input
+# levers, and reads the answer back. A protocol-level bot is required rather
+# than optional -- MCHPRS has no RCON or console command path, so every action
+# has to be a real in-game player action.
+FROM node:20-slim
+WORKDIR /app
+RUN npm install --omit=dev mineflayer@^4.22.0 vec3@^0.1.8
+COPY cli/ ./
+ENTRYPOINT ["node", "totp.js"]

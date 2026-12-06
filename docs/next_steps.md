@@ -4,6 +4,69 @@ Where this session left off, and what's queued up next. See `README.md` for the 
 `docs/handoff-live-verification-2026-11-19.md` / `docs/handoff-optimization-2026-11-19.md` for the detailed
 debugging trail behind each of these.
 
+## Key as input: proven, one build serves any key (2026-12-06, latest)
+
+**The key no longer has to be baked in.** `MineRTL_designs/totp_core_keyin/main.v` turns the 10
+constants `SIN0..4`/`SOUT0..4` into `input [31:0] sin0..4, sout0..4`. Those 10 words ARE the only way
+the key enters the design (`S_in = compress(IV, key^ipad)`, `S_out = compress(IV, key^opad)`), so a
+user computes them offline -- two SHA-1 compressions, trivial in any language -- and sets them on
+levers. **No re-synthesis per key.** No security change: those words are key-equivalent either way.
+
+This is what makes a static key-configurator website possible -- the build is identical for every
+user, so the page computes 10 words in the browser and the secret never leaves it. The alternative
+(a build farm re-synthesizing per key) would have been as fragile as the routing results below show.
+
+### Verified
+
+| | result |
+|---|---|
+| iverilog, **2 different keys** x 3 counters | 6/6 bit-exact |
+| `mchprs_headless` redpiler, 2 keys x 3 counters, done + 20 code bits | **0 failures** |
+| cells | 9,819 vs 9,560 baked (+2.7%) |
+| critical path | 1,250 ticks vs 1,302 baked (**-4%**) |
+
+Slightly cheaper AND slightly faster than the baked build -- the constant folding lost by making
+these inputs was not buying much. Vectors: `bot/totp_headless_keyin_2keys.txt` from
+`scripts_gen_keyin_vectors.py` (add `--seg` for the 42 seg assertions). **Two different keys is the
+point** -- a single-key test cannot tell a real key input from a leftover baked constant.
+
+### The seven-segment wall on this build: NOT yet clean
+
+`pin_targets.json`'s coordinates are **placement-specific**. The new placement puts the seg drivers
+~190 blocks higher than the baked build's, so the original targets (world y 1..13) are unreachable --
+seeds 0 and 1 both died on `seg1`, and re-seeding cannot fix a geometry mismatch.
+`pin_targets_y190.json` translates the WHOLE wall +190 in y into the drivers' plane and routes first
+try. **Translate the whole wall; never permute individual targets** -- that changes which net must
+reach which cell and breaks routing outright (proven twice: v12's `seg3`, and seeds 0/1 here).
+
+What remains: **every seed produces exactly ONE wrong lamp, in a different place each time.**
+
+| seed | bad lamp (2 of 6 vectors, always `want 1 got 0`) |
+|---|---|
+| 1 | `seg1[2]` |
+| 2 | `seg1[0]` |
+| 3 | `seg5[0]` |
+
+Not value-dependent: two vectors carrying the same digit in that column, one fails and one passes,
+and every other bit of the glyph is correct. Every column hauls ~90-113 blocks in x (drivers land at
+x 29..101, targets at x 132..189), so this looks like marginal timing on the longest output path
+rather than per-net luck -- the same "output pin routing is unreliable at scale" wall that killed the
+one-hot readout at 60 targets. MineRTL reported **0 failed / 0 verify** for every one of these:
+**its verify does not catch a wrong output lamp; only asserting every lamp on every vector does.**
+
+Next lever if seeds stay dirty: `pin_targets_2row.json`, a 2x3 compact wall (x span 26 instead of 56,
+20-block row pitch to keep a free routing lane) which shortens the worst haul.
+
+### Two traps worth not repeating
+
+1. **`build_with_pins.py` pins point at the output REPEATER** (the raw active-low signal), not the
+   lamp. Verifying against them inverts all 42 seg bits uniformly on a perfectly correct circuit --
+   252 failures on the first run here. `scripts_build_seg_pins_keyin.py` emits the lamp-anchor
+   convention the committed `bot/pins.txt` uses. **Fix the pin, never the expectation table:** an
+   inverted table is exactly what hid the real polarity bug for weeks.
+2. **Do not test the exit status of a pipeline ending in `tail`** -- a sweep script here did, and
+   cheerfully reported `VERIFY_SWEEP_SUCCESS` for a build with 2 real failures.
+
 ## In-game runtime measured for the first time (2026-12-06, latest)
 
 **~17-22 s per code in game**, Redpiler, `/rtps 100000`, on a freshly restarted server. See README's
@@ -21,7 +84,7 @@ touching live timing again:
    baseline (21.7 s, load 9.9 s). **Restart before taking any timing**, and treat a slow run as suspect
    rather than as data. Real run-to-run variance exists on top (17.0 vs 21.7 s on equally fresh
    servers), so quote a range.
-3. **The limiter is update-loop scheduling, not tick cost.** The server puts its own tick at 3.69 µs
+3. **The limiter is update-loop scheduling, not tick cost.** The server puts its own tick at 3.69 Âµs
    (~271k rtps capacity) but only ~13k rtps is achieved, with `[DEBUG update]` showing `calls/s` in the
    mid-teens against a `Limited(100000)` target. `/rtps halfclock` is the obvious next lever if the live
    demo needs to be faster. Never quote `/rtps`'s self-reported throughput; derive rates from a known
@@ -32,7 +95,7 @@ reads state before delayed blocks react -- headless prints the same thing while 
 `expect`s), so correctness still comes from a lamp read or from headless, never from the probe snapshot.
 And `enable` is **required** in a probe despite the docs calling it optional.
 
-## Display: mirroring fixed, one-hot readout attempted and abandoned (2026-12-05, latest)
+## Display: mirroring fixed, one-hot readout attempted and abandoned (2026-12-05)
 
 **The wall now reads 755224 left to right.** Verified live (`display=755224`, every one of the 42
 lamps matching) and headless (all 10 RFC vectors, 0 failures, re-checked after the backdrop fill).

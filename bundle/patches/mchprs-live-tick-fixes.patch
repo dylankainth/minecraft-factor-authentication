@@ -1,0 +1,120 @@
+diff --git a/crates/core/src/plot/mod.rs b/crates/core/src/plot/mod.rs
+index 1dee3f5..9dedbaa 100644
+--- a/crates/core/src/plot/mod.rs
++++ b/crates/core/src/plot/mod.rs
+@@ -1192,8 +1192,16 @@ impl Plot {
+                 Duration::from_nanos(1_000_000_000 / self.world_send_rate.0 as u64);
+ 
+             let max_batch_size = match self.last_nspt {
+-                Some(Duration::ZERO) | None => 1,
++                None => 1,
+                 Some(last_nspt) => {
++                    // Clamp to 1ns: a batch that measured as exactly zero elapsed time (plausible
++                    // under coarse timer resolution, e.g. some virtualized/containerized hosts)
++                    // must NOT fall back to the `None` case's batch size of 1 -- that traps the
++                    // batch size at 1 forever, since a 1-tick batch that's fast enough to read as
++                    // zero elapsed will keep reporting zero on every subsequent call too. Dividing
++                    // by a 1ns floor instead yields a huge (but finite) ticks_fit, letting the
++                    // batch size actually ramp up like it's supposed to.
++                    let last_nspt = last_nspt.max(Duration::from_nanos(1));
+                     let ticks_fit = (world_send_rate.as_nanos() / last_nspt.as_nanos()) as u64;
+                     // A tick previously took longer than the world send rate.
+                     // Run at least one just so we're not stuck doing nothing
+@@ -1220,6 +1228,26 @@ impl Plot {
+             };
+ 
+             self.last_update_time = now;
++            {
++                thread_local! {
++                    static DEBUG_STATE: std::cell::RefCell<(Instant, u64, u64)> =
++                        std::cell::RefCell::new((Instant::now(), 0, 0));
++                }
++                DEBUG_STATE.with(|state| {
++                    let mut state = state.borrow_mut();
++                    state.1 += 1; // update() calls since last print
++                    state.2 += batch_size.min(50_000); // ticks requested since last print
++                    if state.0.elapsed() >= Duration::from_secs(1) {
++                        eprintln!(
++                            "[DEBUG update] calls/s={} ticks_requested/s={} last_nspt={:?} max_batch_size={} batch_size={} tps={:?}",
++                            state.1, state.2, self.last_nspt, max_batch_size, batch_size, self.tps
++                        );
++                        state.0 = Instant::now();
++                        state.1 = 0;
++                        state.2 = 0;
++                    }
++                });
++            }
+             if half_clock {
+                 self.run_half_clock();
+             } else if batch_size != 0 {
+@@ -1229,8 +1257,14 @@ impl Plot {
+                 let batch_size = batch_size.min(50_000) as u32;
+                 let mut ticks_completed = batch_size;
+                 if self.redpiler.is_active() {
++                    // Deliberately NOT flushing here: flush() scans every node in the compiled
++                    // graph (same cost regardless of batch size), so doing it once per batch
++                    // means paying a fixed O(node count) cost up to every 50_000 ticks instead of
++                    // once right before the world is actually sent to players (below), which is
++                    // the same "sync right before the world is read" pattern mchprs_headless uses
++                    // (see crates/headless/src/lib.rs's sync_world). For a large compiled circuit
++                    // this fixed cost, repeated every batch, dominates live wall-clock time.
+                     self.tickn(batch_size as u64);
+-                    self.redpiler.flush(&mut self.world);
+                 } else {
+                     for i in 0..batch_size {
+                         self.tick();
+@@ -1256,6 +1290,9 @@ impl Plot {
+             let time_since_last_world_send = now - self.last_world_send_time;
+             if time_since_last_world_send > world_send_rate {
+                 self.last_world_send_time = now;
++                if self.redpiler.is_active() {
++                    self.redpiler.flush(&mut self.world);
++                }
+                 self.world.flush_block_changes();
+             }
+         } else {
+diff --git a/crates/core/src/plot/watch.rs b/crates/core/src/plot/watch.rs
+index 031c90a..6528b27 100644
+--- a/crates/core/src/plot/watch.rs
++++ b/crates/core/src/plot/watch.rs
+@@ -215,6 +215,23 @@ impl Plot {
+         );
+ 
+         if let Some(options) = compile_options {
++            // replace_region() sets blocks with no updates at all (see its doc comment) and drops
++            // any pending ticks in the replaced region, so a freshly-pasted self-oscillating
++            // circuit (a ring of torches/repeaters/wire with no external driver) has nothing
++            // scheduled to kick it off -- compiling redpiler right away bakes in an empty tick
++            // queue forever. mchprs_headless's own placement path calls exactly this kind of
++            // update pass (see its update_all()) before compiling, for the same reason. Update
++            // every position once, after the whole region is in place, so real redstone updates
++            // -- including scheduling the first tick of any self-oscillating loop -- happen
++            // before start_redpiler() snapshots the world's pending ticks into the compiled graph.
++            for y in 0..cb.size_y as i32 {
++                for z in 0..cb.size_z as i32 {
++                    for x in 0..cb.size_x as i32 {
++                        let pos = first_pos + BlockPos::new(x, y, z);
++                        mchprs_redstone::update(self.world.get_block(pos), &mut self.world, pos);
++                    }
++                }
++            }
+             self.start_redpiler(options);
+         }
+ 
+diff --git a/crates/redpiler/src/passes/frontend/input_search.rs b/crates/redpiler/src/passes/frontend/input_search.rs
+index 540fd50..08948d2 100644
+--- a/crates/redpiler/src/passes/frontend/input_search.rs
++++ b/crates/redpiler/src/passes/frontend/input_search.rs
+@@ -148,8 +148,10 @@ impl<'a, W: World> InputSearchState<'a, W> {
+             );
+         } else if let Block::RedstoneWire(wire) = block {
+             match side {
+-                BlockFace::Top => self.search_wire(start_node, pos, link_ty, distance),
+-                BlockFace::Bottom => {}
++                BlockFace::Top if search_wire => {
++                    self.search_wire(start_node, pos, link_ty, distance)
++                }
++                BlockFace::Top | BlockFace::Bottom => {}
+                 _ => {
+                     let direction = side.unwrap_direction();
+                     if search_wire

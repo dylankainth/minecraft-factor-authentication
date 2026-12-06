@@ -1,0 +1,4 @@
+# Server runtime state, created on first run. The bundle ships only Config.toml
+# and schems/; the world, plot database and logs are per-user.
+data/world/
+data/logs/

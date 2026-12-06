@@ -1,0 +1,31 @@
+name: totp-redstone
+
+services:
+  # The redstone machine's host. Join this with an ordinary Minecraft 1.20.4
+  # client at localhost:25565 -- nothing non-vanilla goes on your side.
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    image: totp-redstone-server:local
+    container_name: totp_redstone_server
+    ports:
+      - "127.0.0.1:25565:25565"
+    volumes:
+      - ./data:/data
+    networks: [totp]
+
+  # One-shot driver. `docker compose run --rm cli` (optionally with --counter N).
+  cli:
+    build:
+      context: .
+      dockerfile: Dockerfile.cli
+    image: totp-redstone-cli:local
+    depends_on: [server]
+    environment:
+      MC_HOST: server
+      MC_PORT: "25565"
+    networks: [totp]
+
+networks:
+  totp:
