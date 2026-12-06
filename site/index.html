@@ -213,6 +213,11 @@ input[type="text"]:focus-visible, select:focus-visible, button:focus-visible, pr
 }
 .views { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .views button { height: 32px; padding: 0 12px; font-size: 13px; }
+.speedwrap {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--f-mono); font-size: 12px; color: var(--ink-3);
+}
+.speedwrap input[type="range"] { width: 96px; accent-color: var(--accent); }
 .legend {
   display: flex; flex-wrap: wrap; gap: 4px 16px;
   font-family: var(--f-mono); font-size: 12px; color: var(--ink-3);
@@ -351,6 +356,16 @@ footer { color: var(--ink-3); font-size: 12px; border-top: 1px solid var(--line)
       <div class="viewer-fallback" id="viewer-fallback">Loading the build…</div>
     </div>
     <div class="views">
+      <button type="button" id="run-btn">Run a code</button>
+      <button type="button" class="secondary" id="step-btn">Step</button>
+      <button type="button" class="secondary" id="reset-btn">Reset</button>
+      <label class="speedwrap">speed
+        <input type="range" id="speed" min="1" max="60" value="12">
+        <span class="meta" id="speed-label">12 cycles/s</span>
+      </label>
+      <span class="meta" id="sim-state">idle</span>
+    </div>
+    <div class="views">
       <button type="button" class="secondary" data-view="iso">Whole build</button>
       <button type="button" class="secondary" data-view="wall">The lamp wall</button>
       <button type="button" class="secondary" data-view="top">From above</button>
@@ -368,6 +383,33 @@ footer { color: var(--ink-3); font-size: 12px; border-top: 1px solid var(--line)
       times and surface-culled so it will draw on a laptop; the lamp wall is every real lamp, lit from
       the code above. Each segment on the wall is a 3 × 3 tile of lamps rather than a bar, so the digits
       are blockier here than in the readout — this is the shape a player actually sees.
+      Press run and the page simulates the real netlist, all 9,819 cells, lighting each gate where it
+      actually sits. One frame is one clock cycle: the machine needs 1,302 redstone ticks to carry a
+      signal across a single cycle, and nothing records the state in between, so this is the state at
+      each clock edge rather than a recording of dust flickering.
+    </p>
+  </section>
+
+  <section class="panel viewer-panel">
+    <div class="panel-head">
+      <h2>The display, block by block</h2>
+      <span class="meta" id="detail-stats">loading</span>
+    </div>
+    <div class="viewer">
+      <canvas id="detail-canvas"></canvas>
+      <div class="viewer-fallback" id="detail-fallback">Loading the blocks…</div>
+    </div>
+    <div class="views">
+      <button type="button" class="secondary" data-detail="iso">Angled</button>
+      <button type="button" class="secondary" data-detail="front">Face on</button>
+      <button type="button" class="secondary" data-detail="behind">From behind</button>
+      <span class="meta">drag to turn · scroll to zoom · shift-drag to pan</span>
+    </div>
+    <p class="hint">
+      The wall and the logic feeding it at 1:1 — every block is the real block, with the shape and
+      facing its blockstate says it has: repeaters as two-pixel slabs, dust flat on the floor, torches
+      as posts. The textures are drawn in code rather than taken from the game, so they read as the
+      right block without shipping anyone else's art.
     </p>
   </section>
 
@@ -762,7 +804,9 @@ function render() {
   const states = keyStates(keyBytes);
 
   showCode(wallDigits, code);
-  if (viewer && viewer.ok) viewer.setSegments(wallSegments(code));
+  const segs = wallSegments(code);
+  if (viewer && viewer.ok) viewer.setSegments(segs);
+  if (detail && detail.ok) detail.setSegments(segs);
   el("meta-code").textContent = String(code).padStart(6, "0");
   el("meta-counter").textContent = counter.toLocaleString("en-US");
 
@@ -821,6 +865,31 @@ el("copy-btn").addEventListener("click", () => latest.ok && copy(latest.commands
 el("copy-words-btn").addEventListener("click", () => latest.ok && copy(latest.words));
 
 let viewer = null;
+let detail = null;
+(async () => {
+  const canvas = el("detail-canvas");
+  const fallback = el("detail-fallback");
+  try {
+    const { mountDetailViewer } = await import("./detail.js");
+    const d = await mountDetailViewer(canvas, {
+      url: "./region.json",
+      background: [0.106, 0.102, 0.098],
+    });
+    if (!d.ok) throw new Error(d.reason);
+    detail = d;
+    fallback.hidden = true;
+    el("detail-stats").textContent =
+      `${d.stats.blocks.toLocaleString("en-US")} blocks · ${d.stats.box.join(" × ")}`;
+    for (const b of document.querySelectorAll("[data-detail]")) {
+      b.addEventListener("click", () => d.view(b.dataset.detail));
+    }
+    render();
+  } catch (err) {
+    fallback.textContent = `The block view could not start: ${err.message}`;
+    el("detail-stats").textContent = "unavailable";
+  }
+})();
+
 (async () => {
   const canvas = el("viewer-canvas");
   const fallback = el("viewer-fallback");
@@ -840,11 +909,112 @@ let viewer = null;
       b.addEventListener("click", () => v.view(b.dataset.view));
     }
     render();
+    startSimulator(v);
   } catch (err) {
     fallback.textContent = `The 3D view could not start: ${err.message}`;
     el("viewer-stats").textContent = "unavailable";
   }
 })();
+
+/* ---------- running the real netlist in the page ----------
+   sim.json is the synthesized netlist itself -- the same 9,819 cells MineRTL
+   placed -- so pressing run drives the actual logic, not an animation of it.
+   The wall is lit from the simulator's own seg outputs, which is why it can
+   disagree with the readout above mid-computation: the readout shows the
+   finished code, the wall shows what the circuit currently holds. */
+async function startSimulator(viewer) {
+  const { NetlistSim } = await import("./sim.js");
+  const doc = await (await fetch("./sim.json")).json();
+  const sim = new NetlistSim(doc);
+  viewer.loadGates(doc.pos);
+
+  const states = new Uint8Array(doc.cellCount);
+  const stateEl = el("sim-state");
+  const speedEl = el("speed");
+  const speedLabel = el("speed-label");
+  let playing = false, acc = 0, last = 0;
+
+  function paint() {
+    viewer.setGateStates(sim.cellStates(states));
+    const segOn = {};
+    for (let col = 0; col < 6; col++) {
+      const v = sim.getPort(`seg${col}`);
+      for (let bit = 0; bit < 7; bit++) segOn[`seg${col}[${bit}]`] = !((v >> bit) & 1);
+    }
+    viewer.setSegments(segOn);
+    if (detail && detail.ok) detail.setSegments(segOn);
+    const done = sim.getPort("done");
+    const live = sim.getPort("code");
+    stateEl.textContent = done
+      ? `done · cycle ${sim.cycles} · code ${String(live).padStart(6, "0")}`
+      : `cycle ${sim.cycles}`;
+  }
+
+  function arm() {
+    // Same input sequence the CLI uses: reset, load the key and counter, start.
+    const keyBytes = (() => {
+      try { return parseSecret(el("secret").value, el("format").value); }
+      catch { return new TextEncoder().encode("12345678901234567890"); }
+    })();
+    const st = keyStates(keyBytes);
+    const mode = el("counter-mode").value;
+    const counter = mode === "now"
+      ? Math.floor(Date.now() / 1000 / PERIOD) : Number(mode);
+    sim.reset();
+    sim.setPort("rst", 1); sim.setPort("start", 0); sim.evalComb();
+    sim.step(); sim.step();
+    sim.setPort("rst", 0);
+    for (let i = 0; i < 5; i++) sim.setPort(`sin${i}`, st.sin[i] >>> 0);
+    for (let i = 0; i < 5; i++) sim.setPort(`sout${i}`, st.sout[i] >>> 0);
+    sim.setPort("counter", counter >>> 0);
+    sim.setPort("start", 1);
+    sim.evalComb();
+    paint();
+  }
+
+  function tick(now) {
+    if (playing) {
+      if (!last) last = now;
+      acc += (now - last) / 1000 * Number(speedEl.value);
+      last = now;
+      let steps = Math.min(Math.floor(acc), 240);
+      acc -= steps;
+      while (steps-- > 0) {
+        sim.step();
+        if (sim.getPort("done")) { playing = false; el("run-btn").textContent = "Run a code"; break; }
+      }
+      paint();
+    } else {
+      last = 0;
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+
+  el("run-btn").addEventListener("click", () => {
+    if (playing) { playing = false; el("run-btn").textContent = "Resume"; return; }
+    if (!sim.cycles || sim.getPort("done")) arm();
+    playing = true;
+    el("run-btn").textContent = "Pause";
+    viewer.view("iso");
+  });
+  el("step-btn").addEventListener("click", () => {
+    playing = false;
+    el("run-btn").textContent = "Resume";
+    if (!sim.cycles) arm(); else sim.step();
+    paint();
+  });
+  el("reset-btn").addEventListener("click", () => {
+    playing = false;
+    el("run-btn").textContent = "Run a code";
+    arm();
+  });
+  speedEl.addEventListener("input", () => {
+    speedLabel.textContent = `${speedEl.value} cycles/s`;
+  });
+
+  arm();
+}
 
 render();
 setInterval(() => { if (el("counter-mode").value === "now") render(); }, 1000);

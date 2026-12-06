@@ -252,6 +252,33 @@ export async function mountVoxelViewer(canvas, opts) {
   const uLampOn = gl.getUniformLocation(prog, "uLampOn");
   const uBulkDim = gl.getUniformLocation(prog, "uBulkDim");
 
+  /* ---- the logic cells, lit by the simulator ----
+     These are the real gate positions from component_layout: each cube sits
+     where that cell's output actually leaves in the world. */
+  let gateVao = null, gateLitBuf = null, gateCount = 0, gateLit = null;
+  function loadGates(positions) {
+    gateCount = positions.length / 3;
+    const off = new Float32Array(gateCount * 3);
+    for (let i = 0; i < gateCount; i++) {
+      off[i * 3]     = positions[i * 3]     - mid[0];
+      off[i * 3 + 1] = positions[i * 3 + 1] - mid[1];
+      off[i * 3 + 2] = positions[i * 3 + 2] - mid[2];
+    }
+    gateLit = new Float32Array(gateCount);
+    gateVao = gl.createVertexArray();
+    gl.bindVertexArray(gateVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    instanceAttr(2, off, 3);
+    instanceAttr(3, new Float32Array(gateCount).fill(0), 1);
+    gateLitBuf = instanceAttr(4, gateLit, 1);
+    invalidate();
+  }
+
   /* ---- camera ---- */
   const extent = Math.max(
     meta.max[0] - meta.min[0], meta.max[1] - meta.min[1], meta.max[2] - meta.min[2]);
@@ -259,6 +286,7 @@ export async function mountVoxelViewer(canvas, opts) {
   const minDist = 12, maxDist = extent * 3;
 
   let needsDraw = true;
+  let gatesVisible = true;
   const invalidate = () => { needsDraw = true; };
 
   // WebGL2 has no baseInstance, so lamps get their own buffers and draw call.
@@ -303,8 +331,17 @@ export async function mountVoxelViewer(canvas, opts) {
     gl.uniform1f(uScale, step * 0.92);
     gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, cellCount);
 
+    if (gateVao && gatesVisible) {
+      gl.bindVertexArray(gateVao);
+      gl.uniform1f(uBulkDim, cam.bulkDim);
+      gl.uniform3f(uLampOn, 0.98, 0.33, 0.22);   // powered logic reads as redstone
+      gl.uniform1f(uScale, 2.4);
+      gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, gateCount);
+    }
+
     gl.bindVertexArray(lampVao);
     gl.uniform1f(uBulkDim, 1.0);
+    gl.uniform3f(uLampOn, on[0], on[1], on[2]);
     gl.uniform1f(uScale, 1.0);
     gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, lampCount);
   }
@@ -368,6 +405,15 @@ export async function mountVoxelViewer(canvas, opts) {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, lampLit);
       invalidate();
     },
+    loadGates,
+    setGateStates(states) {
+      if (!gateLit) return;
+      for (let i = 0; i < gateCount; i++) gateLit[i] = states[i] ? 1 : 0;
+      gl.bindBuffer(gl.ARRAY_BUFFER, gateLitBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, gateLit);
+      invalidate();
+    },
+    showGates(on) { gatesVisible = !!on; invalidate(); },
     view(preset) {
       if (preset === "wall") {
         // Stand where a player stands: outside the z-min face, looking +z, which

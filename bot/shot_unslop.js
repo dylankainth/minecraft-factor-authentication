@@ -5,19 +5,21 @@ const { chromium } = require('playwright');
   const errs = [];
   p.on('pageerror', e => errs.push('pageerror: ' + e.message));
   await p.goto(process.env.URL, { waitUntil: 'load' });
-  await p.waitForTimeout(6000);
-  // pin to the RFC vector so the wall must read 755224
+  await p.waitForTimeout(10000);
   await p.selectOption('#counter-mode', '0');
+  await p.waitForTimeout(800);
+  console.log('readout:', await p.$eval('#meta-code', e => e.textContent));
+  console.log('machine:', await p.$eval('#viewer-stats', e => e.textContent));
+  console.log('detail :', await p.$eval('#detail-stats', e => e.textContent));
+  const d = await p.waitForSelector('#detail-canvas', { timeout: 20000 });
+  const panel = (await p.$$('.viewer'))[1];
+  await panel.scrollIntoViewIfNeeded();
   await p.waitForTimeout(600);
-  console.log('code:', await p.$eval('#meta-code', e => e.textContent));
-  const el = await p.waitForSelector('.viewer', { timeout: 20000 });
-  await el.scrollIntoViewIfNeeded();
-  await p.$eval('[data-view="wall"]', e => e.click());
-  await p.waitForTimeout(1200);
-  await el.screenshot({ path: '/out/view.wall755224.png' });
-  await p.$eval('[data-view="iso"]', e => e.click());
-  await p.waitForTimeout(1200);
-  await el.screenshot({ path: '/out/view.iso.png' });
-  console.log('errors:', errs.slice(0, 3));
+  for (const v of ['iso', 'front', 'behind']) {
+    await p.$eval(`[data-detail="${v}"]`, e => e.click());
+    await p.waitForTimeout(900);
+    await panel.screenshot({ path: `/out/detail.${v}.png` });
+  }
+  console.log('errors :', errs.slice(0, 3));
   await b.close();
 })();
