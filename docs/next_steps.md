@@ -4,6 +4,34 @@ Where this session left off, and what's queued up next. See `README.md` for the 
 `docs/handoff-live-verification-2026-11-19.md` / `docs/handoff-optimization-2026-11-19.md` for the detailed
 debugging trail behind each of these.
 
+## In-game runtime measured for the first time (2026-12-06, latest)
+
+**~17-22 s per code in game**, Redpiler, `/rtps 100000`, on a freshly restarted server. See README's
+"In-game runtime, finally measured" section for the full writeup. Three things matter for anyone
+touching live timing again:
+
+1. **Measure with a probe, never with a sleep or a poll.** `server.json` probes print a chat line the
+   instant a trigger block changes, so the server timestamps its own completion and nothing has to
+   touch the plot while it computes. `scripts_make_probe_json.py` adds a `done`-rising-edge probe;
+   `bot/totp_live_timing.js` drives the inputs and waits for the line. The old approaches were both
+   worthless: `//count` polling starves the tick loop (this is the origin of the phantom 45-minute
+   runs), and `totp_live_nopoll.js`'s blind 320 s sleep can only prove an upper bound.
+2. **The server degrades across repeated `/load -c` in one session.** Measured: 17.0 -> 27.4 -> 44.6 s
+   over three back-to-back loads, with load time itself going 8.1 -> 24.2 s. A restart restores
+   baseline (21.7 s, load 9.9 s). **Restart before taking any timing**, and treat a slow run as suspect
+   rather than as data. Real run-to-run variance exists on top (17.0 vs 21.7 s on equally fresh
+   servers), so quote a range.
+3. **The limiter is update-loop scheduling, not tick cost.** The server puts its own tick at 3.69 µs
+   (~271k rtps capacity) but only ~13k rtps is achieved, with `[DEBUG update]` showing `calls/s` in the
+   mid-teens against a `Limited(100000)` target. `/rtps halfclock` is the obvious next lever if the live
+   demo needs to be faster. Never quote `/rtps`'s self-reported throughput; derive rates from a known
+   tick count over measured wall-clock.
+
+Two traps: the probe's inline code value is an **artifact** (`524288` = bit 19 only, because a probe
+reads state before delayed blocks react -- headless prints the same thing while passing all its
+`expect`s), so correctness still comes from a lamp read or from headless, never from the probe snapshot.
+And `enable` is **required** in a probe despite the docs calling it optional.
+
 ## Display: mirroring fixed, one-hot readout attempted and abandoned (2026-12-05, latest)
 
 **The wall now reads 755224 left to right.** Verified live (`display=755224`, every one of the 42

@@ -22,7 +22,8 @@ every clock cycle.*
 
 **Correctness: done, three independent ways.** Software reference (`ref.py`), Icarus Verilog simulation,
 and the real MCHPRS redstone engine (`mchprs_headless` + Redpiler) all agree bit-exact on all 10 RFC 4226
-test vectors — 0 failures, ~2.4 s/code on real redstone logic.
+test vectors — 0 failures. On the current build: ~1.3 s/code headless via Redpiler, and **~17-22 s/code
+in game**, measured (see "In-game runtime, finally measured" at the end).
 
 **Live in-game demo: working. A player can log in and watch the code change in real time.** Found and fixed
 real bugs in the fork's live tick path along the way (a per-batch O(node-count) `flush()` scan; a
@@ -500,13 +501,15 @@ three live-reader scripts' `DIGIT_FROM_SEG` lookup tables are now the inverted p
 This is the real headline result for this feature: a player can read the TOTP code straight off six
 physical seven-segment displays in a running server, not just decode 20 binary lamps by hand.
 
-One remaining honest caveat: a live-measured "compute time" (from driving `start` to first observing
-`done`) is **not** a reliable number — under this session's degraded server conditions it read as high as
+One honest caveat at the time, **since superseded** -- see "In-game runtime, finally measured
+(2026-12-06)" at the end of this file, which measures it properly via a `done`-rising-edge probe and gets
+~17-22 s per code: a live-measured "compute time" (from driving `start` to first observing
+`done`) was **not** a reliable number — under this session's degraded server conditions it read as high as
 487s and 107s across different runs, almost entirely spent on WorldEdit command round-trips timing out and
 retrying, not redstone ticking (confirmed: server CPU was near-idle, ~1.5%, during the longest wait,
 consistent with the FSM having already latched `done` and gone idle, not still computing). The reliable
-timing number is headless: **all 10 RFC 4226 vectors, correctness-checked via Redpiler on this exact
-seg-enabled build, in 16.4 seconds total** — a few seconds per code once the one-time JIT compile is paid.
+timing number was headless at the time: **all 10 RFC 4226 vectors, correctness-checked via Redpiler on
+this exact seg-enabled build, in 16.4 seconds total** — a few seconds per code once the one-time JIT compile is paid.
 
 New files: `MineRTL_designs/totp_core/pin_targets.json` (tile-based layout), `bot/totp_read_seg_single.js`
 and `bot/totp_read_display_clean.js` (readers that found and fixed the tile-center-offset and
@@ -516,3 +519,85 @@ corrected decode table — this is the one that got the full clean live pass), `
 (regenerates `pins.txt` from fresh synthesis artifacts, no fixups), `bot/totp_headless_seg_full.txt` /
 `bot/totp_headless_seg_full_v1.txt` (the headless test scripts that found and confirmed the fix, kept as
 evidence).
+
+## In-game runtime, finally measured (2026-12-06)
+
+Until now this project had **no trustworthy number for how long a code actually takes in game**. Both
+earlier attempts produced garbage, for opposite reasons:
+
+- **Polling the output** with WorldEdit `//pos1`/`//pos2`/`//count` every few seconds starves the tick
+  loop. That is what manufactured the phantom "45 minutes and never finished" runs.
+- **Not polling** (`bot/totp_live_nopoll.js`) fixed that by sleeping a blind, generous window — currently
+  `320` seconds — then reading once. That can only ever establish an upper bound; it never measured
+  anything. The 320 is a safety margin sized so a too-short wait can't be mistaken for a logic failure
+  (see the `settle 200000` trap in `docs/next_steps.md`).
+
+**The fix is to let the server timestamp its own completion.** The fork's `server.json` supports *probes*
+(`mchprs_fork/crates/headless/README.md`) which print a chat line the instant a trigger block changes, and
+under Redpiler "probes read compiled node state and every probed block is kept through optimization". So:
+declare a probe on `done`'s **rising edge**, drive the inputs, and wait for that line. Zero commands
+between `start` going high and the probe firing, so nothing perturbs the tick loop, and the completion
+instant comes from the engine rather than from a reader's guess.
+
+`bot/totp_live_timing.js` does this. `t0` is the moment `/lever start on` is sent; `t1` is the probe line
+arriving. Any lamp reading happens **after** the measurement, where it cannot affect it.
+
+### The numbers
+
+Build: the committed `build/totp_core.litematic` (registered-seg, polarity-fixed; critical path 1302
+ticks, ~262k redstone ticks per code). Server: `mchprs_fork:local`, `/rtps 100000`, one player on the plot.
+
+| trial | server state | `/load -c` | **compute time** |
+|---|---|---|---|
+| 1 | fresh restart | 8.1 s | **17.0 s** |
+| 2 | same session, 2nd load | 9.0 s | 27.4 s |
+| 3 | same session, 3rd load | 24.2 s | 44.6 s |
+| 4 | fresh restart | 9.9 s | **21.7 s** |
+
+**Headline: ~17-22 s per code in game on a freshly restarted server.** For comparison, on the same build:
+
+| | time per code |
+|---|---|
+| **in game, Redpiler, measured** | **17-22 s** (fresh server) |
+| headless, Redpiler | ~1.3 s (+ ~8.2 s one-time compile) |
+| headless, interpreted (no Redpiler) | ~3.9 min |
+| at vanilla's 10 rt/s | ~7.3 hours |
+
+### Two findings worth keeping
+
+**1. The server degrades across repeated `/load -c` in one session, and it is measurable.** Trials 1-3 ran
+back to back without restarting: compute time climbed 17.0 → 27.4 → 44.6 s and the load itself went 8.1 →
+24.2 s. Restarting put both back to baseline (trial 4). This is the same degradation an earlier session
+noticed anecdotally ("a restart fixed unrelated responsiveness degradation") — now with numbers.
+**Restart the server before taking any live timing, and treat a slow run as suspect rather than as data.**
+There is still genuine run-to-run variance on top of this (17.0 vs 21.7 s on two equally fresh servers),
+so quote a range, never a point.
+
+**2. In game is ~13x slower than headless, and tick cost is not why.** The server reports its own tick
+cost as 3.69 µs — "about 270929 rtps fit" — yet the measurement works out to only ~13k rtps effective.
+The gap is how the plot's update loop is scheduled inside the server's game loop: the `[DEBUG update]`
+lines show `calls/s` in the mid-teens with batches of a few thousand ticks, against a `Limited(100000)`
+target it never approaches. `/rtps halfclock` exists for exactly this and is the obvious next lever if the
+live demo needs to be faster. (Don't trust `/rtps`'s self-reported throughput — this project has watched
+it report anywhere from 7M to 140M ticks/s across identical runs. The numbers above are derived the honest
+way: a known tick count divided by measured wall-clock.)
+
+### Caveats
+
+- **The probe's inline code value is an artifact, not a result.** It reads `524288` (2^19, only bit 19
+  set) because a probe sees state at the end of the tick its trigger changed in, *before* blocks with a
+  delay react — the output lamps haven't propagated yet. `mchprs_headless` prints the identical value
+  while its own `expect` checks pass with 0 failures. Use a post-probe lamp read for correctness, never
+  the probe snapshot. Correctness for this build rests on the headless all-10-vector run (0 failures,
+  including all 42 seg bits) and the earlier live reads, not on these timing runs.
+- The per-run post-probe lamp verification **did not complete** in trials 2-4: 20 lamps x
+  (`//pos1`,`//pos2`,`//count` + a `flyTo`) is minutes of chat round-trips and the bot hit its keepalive
+  disconnect first. Timing is unaffected (captured before any read), but these runs are timing evidence
+  only.
+- 17-22 s is the **circuit settling only**. Driving levers and reading 42 display lamps over chat adds its
+  own minutes; that is measurement overhead, not computation.
+- `server.json` needs the probe block for this to work. `scripts_make_probe_json.py` regenerates it from
+  `build/totp_core.server.json` + `bot/pins.txt`; the deployed copy in `mchprs_fork_data/schems/` has it,
+  and `totp_core.server.json.bak_noprobe` is the probe-free original. The `enable` field is **required**
+  despite the docs calling it optional — omit it and the server rejects the file with
+  `missing field 'enable'` and exit 2.

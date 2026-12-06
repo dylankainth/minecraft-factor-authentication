@@ -33,7 +33,14 @@ real signal is the bitwise inverse of `main.v`'s logical `seven_seg()` pattern) 
 fast and deterministically via `mchprs_headless`'s `expect` against the real compiled circuit (0 failures
 across two full RFC vectors), then reconfirmed live. A live-measured "compute time" turned out to be
 unreliable (dominated by WorldEdit command-retry latency under degraded server conditions, not actual
-redstone ticking) — the honest timing number is headless: all 10 RFC vectors in 16.4s total via Redpiler.
+redstone ticking) — the honest timing number then was headless: all 10 RFC vectors in 16.4s total via
+Redpiler. **2026-12-06 superseded this: in-game runtime IS now measured, ~17-22s per code**, by letting the
+server timestamp its own completion with a `done`-rising-edge `server.json` probe
+(`scripts_make_probe_json.py` + `bot/totp_live_timing.js`) instead of polling or blind-sleeping. Two
+findings from that: the server measurably degrades across repeated `/load -c` in one session (17.0 → 27.4
+→ 44.6s, restored to 21.7s by a restart — restart before timing anything), and the limiter is update-loop
+scheduling, not tick cost (3.69µs/tick ≈ 271k rtps capacity vs ~13k rtps achieved). Current headless figure
+for the committed build is 20.9s for all 10 vectors (~1.3s/code + ~8.2s one-time compile).
 2026-12-04/05: a human finally looked at the display in game and it was unreadable. **The real bug was
 output polarity:** MineRTL's 3x3 lamp tile is active-LOW ("The lamps light while the signal is low", per
 `_lamp_tile`'s docstring in `MineRTL/minecraft_v/placement_engine/builder.py`) while `main.v`'s `seven_seg()`
