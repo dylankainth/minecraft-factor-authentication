@@ -1,6 +1,6 @@
 # The M in MFA stands for Minecraft
 
-<img src="slopcoded.png" width="500"> 
+<img src="docs/slopcoded.png" width="500"> 
 
 A working TOTP (Time-based One-Time Password) generator — the same algorithm behind Google
 Authenticator, Authy, and every other 6-digit MFA app — built out of nothing but Minecraft redstone.
@@ -8,12 +8,12 @@ Give it a secret key and a time counter, and it computes HMAC-SHA1, truncates it
 6-digit code your phone would show. No mods, no command blocks, no datapacks — just repeaters, dust,
 torches, and levers.
 
-![The pasted core, viewed from outside](Screenshot%202026-11-19%20212505.png)
+![The pasted core, viewed from outside](docs/Screenshot%202026-11-19%20212505.png)
 *The full circuit as a single paste — roughly 220×240×468 blocks, ~835,000 non-air blocks. Each flat
 colored plane is a signal "lane": wool marks ownership/routing, the actual logic rides on the dust and
 repeaters threaded through it.*
 
-![Inside the circuit](Screenshot%202026-11-19%20212518.png)
+![Inside the circuit](docs/Screenshot%202026-11-19%20212518.png)
 *Flying through the interior. What looks like abstract color-coded wiring is the literal data path of a
 SHA-1 round engine — registers, the message schedule, and the add tree that computes `rol5(a) + f + e + K + w`
 every clock cycle.*
