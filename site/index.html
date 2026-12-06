@@ -652,6 +652,160 @@
       max-width: 60ch;
     }
 
+    /* ---- teaching blocks ---- */
+    .steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+      counter-reset: step;
+    }
+
+    .step {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .step > h3 {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    /* The number is real information here: these happen in order, and step 5
+       cannot be understood before step 3. */
+    .step > h3::before {
+      counter-increment: step;
+      content: counter(step);
+      font-family: var(--f-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      padding: 1px 7px;
+      flex: 0 0 auto;
+    }
+
+    .step p { color: var(--ink-2); max-width: 68ch; }
+    .step .aside { font-size: 13px; color: var(--ink-3); max-width: 68ch; }
+
+    .try {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--r-inner);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .try label { font-size: 12px; color: var(--ink-3); }
+
+    .digest-out {
+      font-family: var(--f-mono);
+      font-size: 13px;
+      line-height: 1.7;
+      word-break: break-all;
+      color: var(--ink);
+    }
+
+    /* A changed hex digit lights up for a moment, so the avalanche is visible
+       rather than merely described. */
+    .digest-out b {
+      font-weight: 400;
+      color: var(--lamp-on);
+      transition: color 600ms var(--ease);
+    }
+
+    .avalanche {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--f-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .avalanche .track {
+      flex: 1;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--line-strong);
+      overflow: hidden;
+    }
+
+    .avalanche .track i {
+      display: block;
+      height: 100%;
+      background: var(--lamp-on);
+      transition: width 300ms var(--ease);
+    }
+
+    /* the 20 bytes of a digest, as a grid you can point at */
+    .bytes {
+      display: grid;
+      grid-template-columns: repeat(20, minmax(0, 1fr));
+      gap: 3px;
+      font-family: var(--f-mono);
+      font-size: 11px;
+    }
+
+    @media (max-width: 640px) {
+      .bytes { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+    }
+
+    .bytes span {
+      text-align: center;
+      padding: 5px 0;
+      border-radius: 4px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--ink-3);
+      transition: background-color 250ms var(--ease), color 250ms var(--ease),
+                  border-color 250ms var(--ease);
+    }
+
+    .bytes span.offset { border-color: var(--accent); color: var(--accent); }
+    .bytes span.picked { background: var(--lamp-on); color: #171716; border-color: transparent; }
+
+    .pipe {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .pipe-row {
+      display: grid;
+      grid-template-columns: 148px 1fr;
+      gap: 16px;
+      align-items: baseline;
+      padding: 12px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    @media (max-width: 640px) {
+      .pipe-row { grid-template-columns: 1fr; gap: 4px; }
+    }
+
+    .pipe-row .what {
+      font-family: var(--f-mono);
+      font-size: 12px;
+      color: var(--ink);
+    }
+
+    .pipe-row .how { font-size: 13px; color: var(--ink-2); }
+    .pipe-row .how em { color: var(--ink-3); font-style: normal; }
+
+    .warnbox {
+      border-left: 2px solid var(--accent);
+      padding-left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .warnbox p { font-size: 13px; color: var(--ink-2); }
+
     /* ---- tables ---- */
     .table-scroll {
       overflow-x: auto;
@@ -953,50 +1107,146 @@
     <section class="panel">
       <div class="panel-head">
         <h2>How does it work?</h2>
+        <span class="meta">no cryptography assumed</span>
       </div>
-      <div class="prose">
-        <p>
-          HMAC starts by XOR-ing the key with two fixed pads
-          and hashing each result, and because the key never changes between codes, those two hashes
-          never change either. So they are computed once, here in the page, and what the circuit receives
-          is the pair of finished SHA-1 states:
-        </p>
-        <p class="formula">
-          <code>S_in = compress(IV, key ⊕ ipad)</code><br>
-          <code>S_out = compress(IV, key ⊕ opad)</code>
-        </p>
-        <p>
-          Ten 32-bit words represent the key in the circuit. SHA-1 works on a 160-bit internal state held in five 32-bit
-          registers, conventionally <strong>a b c d e</strong>. Every block (machine, not Minecraft block) you feed it
-          transforms those five numbers. HMAC runs SHA-1 twice: an inner hash and an outer one, so there are two such
-          states: S_in (5 words) and S_out (5 words) is 10 words total.
-        </p>
 
-        <div class="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Port</th>
-                <th>Value</th>
-                <th>Port</th>
-                <th>Value</th>
-              </tr>
-            </thead>
-            <tbody id="words-body"></tbody>
-          </table>
+      <div class="steps-list">
+
+        <div class="step">
+          <h3>Why a number that keeps changing proves anything</h3>
+          <p>
+            Your phone and the website never send the secret to each other. They both already have it —
+            that is what the QR code was for. Instead they each do the same sum with it, at the same
+            moment, and compare answers. Six digits is short enough to type and long enough that
+            guessing it within thirty seconds is hopeless.
+          </p>
+          <p>
+            So nothing secret travels, and an answer is only good for half a minute. Someone watching
+            you type a code learns a number that has already gone stale.
+          </p>
         </div>
 
-        <p>
-          A compression is a group of rounds. A 64 byte chunk takes 80 rounds of mixing usually. To generate the first 6
-          digits, we have to do 4 compressions (where 4 compressions = 320 rounds). Two of these operate
-          primarily on the key, therefore, we calculate those here in the browser to reduce the work that our redstone
-          circuit has to do.
-        </p>
+        <div class="step">
+          <h3>Turning the clock into a number</h3>
+          <p>
+            The sum needs an input both sides agree on without talking, and the clock is the only thing
+            they share. Take the seconds since 1970, divide by thirty, throw away the remainder. For the
+            next thirty seconds everyone gets the same answer, then it ticks up by one.
+          </p>
+          <p class="aside">
+            Right now that number is <b id="teach-counter" class="mono">&mdash;</b>, and it changes in
+            <b id="teach-left" class="mono">&mdash;</b>. It is the only thing the redstone takes from the
+            outside world: the machine cannot know what time it is, so the number is handed to it on
+            thirty-two levers.
+          </p>
+        </div>
 
+        <div class="step">
+          <h3>What a hash is, if you have never met one</h3>
+          <p>
+            A hash is a mincer for numbers. Feed it anything — a word, a file, a counter — and it returns
+            a fixed-size jumble, here 160 bits written as forty hex digits. Three properties are all that
+            matter.
+          </p>
+          <p>
+            It is <strong>repeatable</strong>: the same input always gives the same jumble, which is how
+            two machines agree without talking. It is <strong>one-way</strong>: given the jumble you
+            cannot work backwards to the input. And it <strong>avalanches</strong>: change the input by
+            one character and about half the output bits flip.
+          </p>
+          <div class="try">
+            <label for="teach-input">Type something and watch the line below change</label>
+            <input type="text" id="teach-input" spellcheck="false" autocomplete="off" value="minecraft">
+            <div class="digest-out" id="teach-digest">&mdash;</div>
+            <div class="avalanche">
+              <span>bits changed</span>
+              <span class="track"><i id="teach-bar" style="width:0%"></i></span>
+              <span id="teach-bits" style="min-width:8ch; text-align:right">0 / 160</span>
+            </div>
+          </div>
+          <p class="aside">
+            There is no partial credit and no "close". That is exactly why a hash can stand in for a
+            secret: its output tells you nothing about what went in.
+          </p>
+        </div>
+
+        <div class="step">
+          <h3>Hashing <em>with</em> a key: HMAC</h3>
+          <p>
+            Hashing the counter on its own would be useless — everyone knows the time, so everyone would
+            get the same answer. The secret has to go in too. The obvious move, hashing the secret and
+            the counter glued together, has a known weakness: for hashes built like SHA-1, seeing one
+            answer lets an attacker compute the answer for a longer message without knowing the secret.
+          </p>
+          <p>
+            HMAC is the standard fix, and it amounts to hashing twice with the key mixed in differently
+            each time: an inner hash over the key and the message, then an outer hash over the key and
+            that result. Two fixed patterns, <code>ipad</code> and <code>opad</code>, make the two mixes
+            differ.
+          </p>
+          <p class="aside">
+            This is the part the standard pins down exactly, so that a phone, a website and a pile of
+            redstone all compute the same thing.
+          </p>
+        </div>
+
+        <div class="step">
+          <h3>Squeezing 160 bits into six digits</h3>
+          <p>
+            The hash gives twenty bytes and a person has to type six digits. The standard does not take
+            the first few — it uses the hash to choose which part of itself to read, so no fixed region
+            of the output is ever the one that matters.
+          </p>
+          <p>
+            The last four bits of the last byte give a number from 0 to 15: an offset. Read the four
+            bytes starting there, clear the top bit so the number cannot come out negative, then take
+            the remainder on division by a million. Six digits.
+          </p>
+          <div class="try">
+            <label>Your current digest. The lit bytes are the ones that become the code</label>
+            <div class="bytes" id="teach-bytes"></div>
+            <div class="digest-out" id="teach-trunc">&mdash;</div>
+          </div>
+        </div>
+
+        <div class="step">
+          <h3>What the redstone actually does</h3>
+          <p>
+            SHA-1 eats its input in sixty-four byte chunks, and each chunk costs one
+            <strong>compression</strong>: eighty rounds of mixing applied to five thirty-two-bit
+            registers. One HMAC needs four chunks — the key and the counter for the inner hash, the key
+            and the inner result for the outer one.
+          </p>
+          <p>
+            Two of those four are nothing but your key, padded out, and your key never changes. Their
+            answers are therefore always identical, so this page works them out <strong>once</strong>
+            and hands the machine the results: ten thirty-two-bit numbers, <code>S_in</code> and
+            <code>S_out</code>. They are the key, as far as the redstone is concerned.
+          </p>
+          <p>
+            The circuit starts each hash already holding one of them, so it runs
+            <strong>two compressions instead of four</strong> — a hundred and sixty rounds rather than
+            three hundred and twenty. And because the key arrives on levers instead of being built into
+            the wiring, <strong>one machine serves any secret</strong>.
+          </p>
+          <p class="aside">
+            One round is one clock cycle here, so those hundred and sixty rounds are a hundred and sixty
+            of the hundred and sixty-eight cycles a code takes. Press start on the viewer above and you
+            are watching them go past.
+          </p>
+        </div>
       </div>
 
-      <figure class="diagram">
-        <pre class="mermaid">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Port</th><th>Value</th><th>Port</th><th>Value</th></tr>
+          </thead>
+          <tbody id="words-body"></tbody>
+        </table>
+      </div>
+
+      <figure class="diagram"><pre class="mermaid">
 flowchart TB
   subgraph browser["Computed in your browser"]
     direction TB
@@ -1034,6 +1284,126 @@ flowchart TB
       </figure>
     </section>
 
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>How the circuit was made</h2>
+        <span class="meta">Verilog in, 1.36 million blocks out</span>
+      </div>
+
+      <div class="steps-list">
+        <div class="step">
+          <h3>Nobody placed these blocks by hand</h3>
+          <p>
+            An earlier attempt did, and it got as far as a working AND gate before stalling: a single
+            full adder needed a router, the router kept finding new ways to collide with itself, and the
+            real design needs roughly nine thousand gates. So the machine is not built, it is
+            <strong>compiled</strong> — described once in a hardware language, then turned into blocks
+            by a chain of tools, the same way a program becomes machine code.
+          </p>
+        </div>
+      </div>
+
+      <figure class="diagram">
+        <pre class="mermaid">
+flowchart LR
+  V["main.v: Verilog, ~300 lines"] --> Y["yosys: synthesis"]
+  Y --> N["netlist: 9,819 cells, 10,656 nets"]
+  N --> M["MineRTL: place and route"]
+  M --> L["litematic: 1,363,049 blocks"]
+  L --> S["MCHPRS + Redpiler"]
+        </pre>
+        <figcaption class="hint">
+          Each arrow is a translation, and each one can be checked independently — which is the only
+          reason a build this size is debuggable at all.
+        </figcaption>
+      </figure>
+
+      <div class="pipe">
+        <div class="pipe-row">
+          <div class="what">main.v</div>
+          <div class="how">
+            The design, written in Verilog: registers, adders, a state machine and the eighty-round SHA-1
+            loop. It says what the circuit <em>does</em>, never where anything sits. About three hundred
+            lines stand in for over a million blocks.
+          </div>
+        </div>
+        <div class="pipe-row">
+          <div class="what">yosys</div>
+          <div class="how">
+            Synthesis: turns that description into a <em>netlist</em>, a flat list of logic gates and the
+            wires between them. Here that is 9,819 cells — ANDs, ORs, XORs, NOTs, multiplexers, flip-flops,
+            a few full adders and six small ROMs — joined by 10,656 nets.
+          </div>
+        </div>
+        <div class="pipe-row">
+          <div class="what">MineRTL</div>
+          <div class="how">
+            Place and route: decide where every one of those gates physically goes in three dimensions,
+            then thread every wire between them without crossing. This is the hard part, and the part
+            that fails. Each gate becomes a little structure of torches and repeaters; each wire becomes
+            a run of dust with repeaters to keep the signal alive.
+          </div>
+        </div>
+        <div class="pipe-row">
+          <div class="what">litematic</div>
+          <div class="how">
+            The result as a schematic file: 1,363,049 blocks in a 256 × 260 × 634 box, about 3% full.
+            Mostly redstone dust, held up by stone and wool.
+          </div>
+        </div>
+        <div class="pipe-row">
+          <div class="what">MCHPRS</div>
+          <div class="how">
+            A redstone-only Minecraft server whose <em>Redpiler</em> compiles the wiring into a graph and
+            ticks it about twelve thousand times faster than the game would. Without it a single code
+            would take about seven hours instead of twenty seconds.
+          </div>
+        </div>
+      </div>
+
+      <div class="steps-list" style="margin-top:8px">
+        <div class="step">
+          <h3>Checked at every step, because each one can lie</h3>
+          <p>
+            The same ten test vectors from the standard are run at four levels: against a from-scratch
+            software implementation, against the Verilog in a simulator, against the real redstone engine
+            headlessly, and finally against a live server with a player standing in front of the lamps.
+            A stage that passes simulation can still fail in blocks, and one that passes headlessly can
+            still look wrong to a human.
+          </p>
+        </div>
+
+        <div class="step">
+          <h3>What went wrong is the interesting part</h3>
+          <div class="warnbox">
+            <p>
+              <strong>Place and route is not reliable at this size.</strong> Two attempts could not route
+              the display at all. Every other attempt produced a build with exactly one lamp wrong, in a
+              different place each time — while the tool reported success every time. Its own verification
+              does not catch a dead output lamp.
+            </p>
+            <p>
+              <strong>The display showed a photographic negative for weeks.</strong> The lamp tiles light
+              when the signal is <em>low</em>, and the Verilog drove them as though they lit when high.
+              Every automated check passed, because the readers had the inversion baked into their lookup
+              tables too — the test was cancelling the bug rather than catching it.
+            </p>
+            <p>
+              <strong>Then it read back to front.</strong> Loading the build faces the viewer along +z,
+              which puts east on their left, so higher x draws further left — and the same flip mirrors
+              every digit internally. A mirrored 2 is a 5. No automated check could see it, because the
+              bots read pins by name and never care where a pin physically sits. A person looking at the
+              wall caught it.
+            </p>
+          </div>
+          <p class="aside">
+            All three are the same lesson in different clothes: in hardware the thing you built and the
+            thing you verified can quietly be two different objects.
+          </p>
+        </div>
+      </div>
+    </section>
 
     <section class="panel">
       <div class="panel-head">
@@ -1406,6 +1776,18 @@ flowchart TB
       const code = hotp(keyBytes, counter);
       const states = keyStates(keyBytes);
 
+      // the teaching panels show the reader's own numbers, not invented ones
+      if (window.showTruncation) {
+        const msg = new Uint8Array(8);
+        const dv = new DataView(msg.buffer);
+        dv.setUint32(0, Math.floor(counter / 2 ** 32));
+        dv.setUint32(4, counter >>> 0);
+        window.showTruncation(hmacSha1(keyBytes, msg), code);
+      }
+      if (window.showClock) {
+        window.showClock(counter, mode === "now" ? PERIOD - (nowSec % PERIOD) : null);
+      }
+
       showCode(wallDigits, code);
       const segs = wallSegments(code);
       if (viewer && viewer.ok) viewer.setSegments(segs);
@@ -1586,30 +1968,27 @@ flowchart TB
       });
     })();
 
-    /* ---------- the workflow diagram ----------
+    /* ---------- the diagrams ----------
    Published as an Artifact, the host renders <pre class="mermaid"> itself and
-   this does nothing. Served anywhere else — localhost, GitHub Pages — there is
-   no renderer and no CDN to reach for, so the vendored bundle under vendor/
-   does the work. It is 5.8MB, which is why it is fetched lazily and only when
-   the native path demonstrably did not fire. */
+   this does nothing. Served anywhere else there is no renderer and the CSP
+   blocks a CDN, so the vendored bundle does the work. It is 5.8MB, so it is
+   fetched lazily and only when the native path demonstrably did not fire. */
     (() => {
-      const fig = document.querySelector(".diagram pre.mermaid");
-      if (!fig) return;
-      const source = fig.textContent;
-      const rendered = () => fig.querySelector("svg") || fig.dataset.processed === "true"
-        || fig.nextElementSibling?.tagName === "SVG";
+      const figs = [...document.querySelectorAll(".diagram pre.mermaid")];
+      if (!figs.length) return;
+      const sources = figs.map((f) => f.textContent);
+      const done = (f) => !!f.querySelector("svg");
 
-      /* Mermaid computes concrete colours, so the page's tokens have to be read
-         out and handed over rather than referenced. */
+      // Mermaid computes concrete colours, so the page's tokens have to be
+      // read out and handed over rather than referenced.
       const tokens = () => {
         const css = getComputedStyle(document.documentElement);
         const v = (n, fallback) => (css.getPropertyValue(n) || fallback).trim();
-        const ink = v("--ink", "#171716");
         const line = v("--ink-3", "#73716d");
         return {
           background: "transparent",
           primaryColor: v("--surface", "#ffffff"),
-          primaryTextColor: ink,
+          primaryTextColor: v("--ink", "#171716"),
           primaryBorderColor: line,
           lineColor: line,
           secondaryColor: v("--surface-2", "#f4f4f3"),
@@ -1629,45 +2008,110 @@ flowchart TB
           const el = document.createElement("script");
           el.src = "./vendor/mermaid.min.js";
           el.onload = () => resolve(window.mermaid);
-          el.onerror = () => reject(new Error("the diagram renderer could not be loaded"));
+          el.onerror = () => reject(new Error("the diagram renderer could not load"));
           document.head.appendChild(el);
         });
         return loading;
       }
 
-      async function drawOurselves() {
+      async function drawAll() {
         try {
           const mermaid = await loadVendored();
           mermaid.initialize({
             startOnLoad: false, securityLevel: "strict",
             theme: "base", themeVariables: tokens(),
-            // htmlLabels off: strict mode strips <br/> out of HTML labels, so
-            // "Inner pass80 rounds" runs together. SVG tspans honour them.
+            // labels are kept to one line because strict mode strips <br/>
             flowchart: { htmlLabels: false, useMaxWidth: true, padding: 12 }
           });
-          const { svg } = await mermaid.render("workflow-diagram", source);
-          fig.innerHTML = svg;
-          fig.dataset.processed = "true";
+          for (let i = 0; i < figs.length; i++) {
+            const { svg } = await mermaid.render(`diagram-${i}`, sources[i]);
+            figs[i].innerHTML = svg;
+          }
         } catch (err) {
-          fig.textContent = source;         // leave the source readable
+          figs.forEach((f, i) => { f.textContent = sources[i]; });
           const note = document.createElement("div");
           note.className = "hint bad";
-          note.textContent = `The diagram could not be drawn: ${err.message}`;
-          fig.after(note);
+          note.textContent = `The diagrams could not be drawn: ${err.message}`;
+          figs[0].after(note);
         }
       }
 
-      // Give the host a moment to claim it; only step in if it clearly did not.
-      const observer = new MutationObserver(() => { if (rendered()) observer.disconnect(); });
-      observer.observe(fig, { childList: true, subtree: true, attributes: true });
-      setTimeout(() => {
-        observer.disconnect();
-        if (!rendered()) drawOurselves();
-      }, 700);
+      // Give the host a moment to claim them; step in only if it did not.
+      setTimeout(() => { if (!figs.every(done)) drawAll(); }, 700);
 
-      // Re-draw on a theme flip so the diagram keeps matching the page.
       window.matchMedia?.("(prefers-color-scheme: dark)")
-        .addEventListener?.("change", () => { if (window.mermaid) drawOurselves(); });
+        .addEventListener?.("change", () => { if (window.mermaid) drawAll(); });
+    })();
+
+    /* ---------- the teaching panels ----------
+   These run the same SHA-1 the rest of the page uses, on the reader's own
+   numbers. A digest that reacts to their typing teaches the avalanche
+   property in a way a paragraph cannot, and the byte grid shows dynamic
+   truncation happening to the very code they are about to read off the wall. */
+    (() => {
+      const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const bitsDiffer = (a, b) => {
+        let n = 0;
+        for (let i = 0; i < a.length; i++) {
+          let x = a[i] ^ b[i];
+          while (x) { n += x & 1; x >>= 1; }
+        }
+        return n;
+      };
+
+      /* step 3: hash anything */
+      const input = el("teach-input");
+      const out = el("teach-digest");
+      const bar = el("teach-bar");
+      const bitsEl = el("teach-bits");
+      let previous = null;
+
+      function hashDemo() {
+        const digest = sha1(new TextEncoder().encode(input.value));
+        const text = hex(digest);
+        const before = previous ? hex(previous) : null;
+        // light the hex digits that moved, so the avalanche is shown, not asserted
+        out.innerHTML = [...text]
+          .map((c, i) => (before && before[i] !== c ? "<b>" + c + "</b>" : c))
+          .join("");
+        const changed = previous ? bitsDiffer(previous, digest) : 0;
+        bitsEl.textContent = changed + " / 160";
+        bar.style.width = ((changed / 160) * 100) + "%";
+        previous = digest;
+      }
+      input.addEventListener("input", hashDemo);
+      hashDemo();
+
+      /* step 5: dynamic truncation, on the real digest */
+      const grid = el("teach-bytes");
+      const trunc = el("teach-trunc");
+      const cells = [];
+      for (let i = 0; i < 20; i++) {
+        const cell = document.createElement("span");
+        grid.appendChild(cell);
+        cells.push(cell);
+      }
+
+      window.showTruncation = function (digest, code) {
+        const offset = digest[19] & 0x0f;
+        for (let i = 0; i < 20; i++) {
+          cells[i].textContent = digest[i].toString(16).padStart(2, "0");
+          cells[i].classList.toggle("offset", i === 19);
+          cells[i].classList.toggle("picked", i >= offset && i < offset + 4);
+        }
+        const raw = ((digest[offset] & 0x7f) << 24 | digest[offset + 1] << 16
+          | digest[offset + 2] << 8 | digest[offset + 3]) >>> 0;
+        trunc.textContent =
+          "last byte " + digest[19].toString(16).padStart(2, "0") + " → offset " + offset
+          + " · four bytes → " + raw.toLocaleString("en-US")
+          + " · mod 1,000,000 → " + String(code).padStart(6, "0");
+      };
+
+      /* step 2: the clock, kept honest against the real counter */
+      window.showClock = function (counter, secondsLeft) {
+        el("teach-counter").textContent = counter.toLocaleString("en-US");
+        el("teach-left").textContent = secondsLeft === null ? "—" : secondsLeft + "s";
+      };
     })();
 
     el("secret").addEventListener("input", render);
