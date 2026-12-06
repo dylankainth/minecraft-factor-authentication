@@ -833,6 +833,126 @@
       color: var(--ink-3);
     }
 
+    /* the four chunks of an HMAC, two of which never change */
+    .chunks {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 18px 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--r-inner);
+    }
+
+    .chain {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chain-name {
+      font-family: var(--f-mono);
+      font-size: 11px;
+      color: var(--ink-3);
+      width: 84px;
+      flex: 0 0 auto;
+    }
+
+    @media (max-width: 640px) {
+      .chain-name {
+        width: 100%;
+      }
+
+      .chunks .arrow {
+        display: none;
+      }
+
+      .chain {
+        gap: 6px;
+      }
+    }
+
+    .chunks .arrow {
+      color: var(--ink-3);
+      font-size: 13px;
+    }
+
+    .state {
+      font-family: var(--f-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      padding: 4px 8px;
+      border-radius: 5px;
+      border: 1px dashed var(--line-strong);
+      white-space: nowrap;
+    }
+
+    /* the two states that are worth writing down and carrying over */
+    .state.keep {
+      color: var(--ink);
+      border-style: solid;
+      border-color: var(--lamp-on);
+    }
+
+    .chunk {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--line-strong);
+      min-width: 128px;
+    }
+
+    .chunk b {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .chunk i {
+      font-family: var(--f-mono);
+      font-size: 11px;
+      font-style: normal;
+      color: var(--ink-3);
+    }
+
+    .chunk u {
+      font-family: var(--f-mono);
+      font-size: 11px;
+      text-decoration: none;
+      color: var(--ink-3);
+    }
+
+    /* dim: already done, before the machine starts */
+    .chunk.pre {
+      opacity: 0.55;
+      border-style: dashed;
+    }
+
+    /* lit: what the redstone actually runs, every single code */
+    .chunk.live {
+      border-color: var(--lamp-on);
+      background: var(--surface);
+    }
+
+    .chunk.live u {
+      color: var(--lamp-on);
+    }
+
+    .chunks-note {
+      font-size: 13px;
+      color: var(--ink-2);
+      max-width: 72ch;
+      margin: 0;
+    }
+
+    .chunks-note b {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
     .pipe {
       display: flex;
       flex-direction: column;
@@ -1013,6 +1133,64 @@
     .note p {
       font-size: 13px;
       color: var(--ink-2);
+    }
+
+    /* a real reference mark, not a decorative asterisk: it points at a note
+       that names the tool and where to find it */
+    .fnref {
+      font-family: var(--f-mono);
+      font-size: 0.68em;
+      vertical-align: super;
+      line-height: 0;
+      margin-left: 2px;
+      padding: 0 3px;
+      color: var(--accent);
+      text-decoration: none;
+      border-radius: 3px;
+    }
+
+    .fnref:hover,
+    .fnref:focus-visible {
+      background: var(--code-bg);
+    }
+
+    .footnotes {
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+
+    .footnotes ol {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .footnotes li {
+      max-width: 74ch;
+    }
+
+    .footnotes strong {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .footnotes a {
+      color: var(--ink-2);
+    }
+    /* a jump from the marker should land visibly, but amber belongs to lit
+       lamps on this page, so the note brightens instead of colouring */
+    .footnotes li:target {
+      color: var(--ink);
+    }
+
+    .fnback {
+      margin-left: 6px;
+      text-decoration: none;
+      color: var(--ink-3);
     }
 
     footer {
@@ -1200,7 +1378,8 @@
         </div>
 
         <div class="step">
-          <h3>"All Things Must Pass" - George Harrison</h3>
+          <h3>"All Things Must Pass" - George Harrison<a class="fnref" href="#fn-harrison" id="fnref-harrison"
+              aria-describedby="footnotes">1</a></h3>
           <p>
             <strong>MFA Implements time as another factor</strong> along with the secret key. The reason is so
             that the code changes
@@ -1316,6 +1495,57 @@
             and hands the machine the results: ten thirty-two-bit numbers, <code>S_in</code> and
             <code>S_out</code>. They are the key, as far as the redstone is concerned.
           </p>
+          <div class="chunks">
+            <div class="chain">
+              <span class="chain-name">inner hash</span>
+              <span class="state">IV</span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="chunk pre">
+                <b>key &oplus; ipad</b>
+                <i>64 bytes · 80 rounds</i>
+                <u>same every code</u>
+              </span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="state keep">S_in</span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="chunk live">
+                <b>the counter</b>
+                <i>64 bytes · 80 rounds</i>
+                <u>runs in redstone</u>
+              </span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="state">H0..H4</span>
+            </div>
+
+            <div class="chain">
+              <span class="chain-name">outer hash</span>
+              <span class="state">IV</span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="chunk pre">
+                <b>key &oplus; opad</b>
+                <i>64 bytes · 80 rounds</i>
+                <u>same every code</u>
+              </span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="state keep">S_out</span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="chunk live">
+                <b>H0..H4</b>
+                <i>64 bytes · 80 rounds</i>
+                <u>runs in redstone</u>
+              </span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="state">digest</span>
+            </div>
+
+            <p class="chunks-note">
+              The two dim chunks depend only on your key, so their answers never change: the page works
+              them out once and keeps the state at that point. The circuit resumes from
+              <code>S_in</code> and <code>S_out</code> and only runs the two lit chunks &mdash;
+              <b>160 rounds instead of 320</b>.
+            </p>
+          </div>
+
           <p>
             The circuit starts each hash already holding one of them, so it runs
             <strong>two compressions instead of four</strong>: 160 rounds rather than
@@ -1382,18 +1612,16 @@ flowchart TB
     <section class="panel">
       <div class="panel-head">
         <h2>How the circuit was made</h2>
-        <span class="meta">Verilog in, 1.36 million blocks out</span>
       </div>
 
       <div class="steps-list">
         <div class="step">
           <h3>Nobody placed these blocks by hand</h3>
           <p>
-            An earlier attempt did, and it got as far as a working AND gate before stalling: a single
-            full adder needed a router, the router kept finding new ways to collide with itself, and the
-            real design needs roughly nine thousand gates. So the machine is not built, it is
-            <strong>compiled</strong> — described once in a hardware language, then turned into blocks
-            by a chain of tools, the same way a program becomes machine code.
+            The machine is not built, it is
+            <strong>compiled</strong>: described once in a Verilog, then turned into blocks
+            by a chain of tools, the same way a program becomes machine code. This works because redstone is
+            turing-complete.
           </p>
         </div>
       </div>
@@ -1417,85 +1645,49 @@ flowchart LR
         <div class="pipe-row">
           <div class="what">main.v</div>
           <div class="how">
-            The design, written in Verilog: registers, adders, a state machine and the eighty-round SHA-1
-            loop. It says what the circuit <em>does</em>, never where anything sits. About three hundred
-            lines stand in for over a million blocks.
+            <strong>Verilog</strong>: registers, adders, a state machine and the eighty-round SHA-1
+            loop. About 300 lines stand in for over a million blocks. We could deploy this on an FPGA or Tapeout to an
+            ASIC too from roughly the same language.
           </div>
         </div>
         <div class="pipe-row">
           <div class="what">yosys</div>
           <div class="how">
-            Synthesis: turns that description into a <em>netlist</em>, a flat list of logic gates and the
-            wires between them. Here that is 9,819 cells — ANDs, ORs, XORs, NOTs, multiplexers, flip-flops,
-            a few full adders and six small ROMs — joined by 10,656 nets.
+            <strong>Synthesis</strong>: turns that description into a <em>netlist</em>, a flat list of logic gates and
+            the
+            wires between them. Here that is 9,819 cells: ANDs, ORs, XORs, NOTs, multiplexers, flip-flops,
+            a few full adders and six small ROMs, joined by 10,656 nets.
           </div>
         </div>
         <div class="pipe-row">
-          <div class="what">MineRTL</div>
+          <div class="what">MineRTL<a class="fnref" href="#fn-minertl" id="fnref-minertl"
+              aria-describedby="footnotes">2</a></div>
           <div class="how">
-            Place and route: decide where every one of those gates physically goes in three dimensions,
-            then thread every wire between them without crossing. This is the hard part, and the part
-            that fails. Each gate becomes a little structure of torches and repeaters; each wire becomes
+            <strong>Place and route</strong>: decide where every one of those gates physically goes in three dimensions,
+            then thread every wire between them without crossing. Each gate becomes a little structure of torches and
+            repeaters; each wire becomes
             a run of dust with repeaters to keep the signal alive.
           </div>
         </div>
         <div class="pipe-row">
           <div class="what">litematic</div>
           <div class="how">
-            The result as a schematic file: 1,363,049 blocks in a 256 × 260 × 634 box, about 3% full.
+            The result as a schematic file: <strong>1,363,049</strong> blocks in a 256 × 260 × 634 box, about 3% full.
             Mostly redstone dust, held up by stone and wool.
           </div>
         </div>
         <div class="pipe-row">
           <div class="what">MCHPRS</div>
           <div class="how">
-            A redstone-only Minecraft server whose <em>Redpiler</em> compiles the wiring into a graph and
+            <strong>Speed Optimised Minecraft server</strong> whose <em>Redpiler</em> compiles the wiring into a graph
+            and
             ticks it about twelve thousand times faster than the game would. Without it a single code
             would take about seven hours instead of twenty seconds.
           </div>
         </div>
-      </div>
 
-      <div class="steps-list" style="margin-top:8px">
-        <div class="step">
-          <h3>Checked at every step, because each one can lie</h3>
-          <p>
-            The same ten test vectors from the standard are run at four levels: against a from-scratch
-            software implementation, against the Verilog in a simulator, against the real redstone engine
-            headlessly, and finally against a live server with a player standing in front of the lamps.
-            A stage that passes simulation can still fail in blocks, and one that passes headlessly can
-            still look wrong to a human.
-          </p>
-        </div>
 
-        <div class="step">
-          <h3>What went wrong is the interesting part</h3>
-          <div class="warnbox">
-            <p>
-              <strong>Place and route is not reliable at this size.</strong> Two attempts could not route
-              the display at all. Every other attempt produced a build with exactly one lamp wrong, in a
-              different place each time — while the tool reported success every time. Its own verification
-              does not catch a dead output lamp.
-            </p>
-            <p>
-              <strong>The display showed a photographic negative for weeks.</strong> The lamp tiles light
-              when the signal is <em>low</em>, and the Verilog drove them as though they lit when high.
-              Every automated check passed, because the readers had the inversion baked into their lookup
-              tables too — the test was cancelling the bug rather than catching it.
-            </p>
-            <p>
-              <strong>Then it read back to front.</strong> Loading the build faces the viewer along +z,
-              which puts east on their left, so higher x draws further left — and the same flip mirrors
-              every digit internally. A mirrored 2 is a 5. No automated check could see it, because the
-              bots read pins by name and never care where a pin physically sits. A person looking at the
-              wall caught it.
-            </p>
-          </div>
-          <p class="aside">
-            All three are the same lesson in different clothes: in hardware the thing you built and the
-            thing you verified can quietly be two different objects.
-          </p>
-        </div>
+
       </div>
     </section>
 
@@ -1526,6 +1718,7 @@ flowchart LR
     <section class="panel">
       <h2>Running it</h2>
       <ol class="steps">
+        <li><code>git clone https://github.com/dylankainth/minecraft-factor-authentication</code></li>
         <li>Start the server with <code>docker compose up -d --build</code> in the <code>bundle/</code> directory</li>
         <li>Join <code>localhost:25565</code> with a Minecraft 1.20.4 client — your client is ordinary vanilla, only the
           server is special</li>
@@ -1539,41 +1732,34 @@ flowchart LR
       <div class="note">
         <h3>Your secret stays here</h3>
         <p>
-          Everything on this page is computed in your browser — the SHA-1 compression, the code, the lever
-          list. There is no server to send a secret to, and nothing is stored between visits. Reading the
-          page source is the way to check that, and it is worth doing before you paste a real secret anywhere.
+          Everything on this page is computed in your browser: the SHA-1 compression, the code, the lever
+          list. There is no server to send a secret to, and nothing is stored between visits.
         </p>
       </div>
-      <div class="note">
-        <h3>It is slower than the window</h3>
-        <p>
-          A code takes roughly 17–25 seconds of real time to compute, against a 30 second step. You get a few
-          seconds of valid display before it expires. That is measured, not estimated — and in ordinary
-          vanilla Minecraft the same circuit would need about 7.3 hours per code.
-        </p>
-      </div>
-      <div class="note">
-        <h3>Why 320 levers</h3>
-        <p>
-          Ten 32-bit words, one lever per bit, plus 32 more for the time step. The alternative was baking
-          each key into its own circuit and re-synthesizing per user, which routes successfully only some of
-          the time, so every user would have been a coin flip.
-        </p>
-      </div>
-      <div class="note">
-        <h3>Verified with two keys</h3>
-        <p>
-          The build is checked against this exact algorithm on the real redstone engine — two different keys,
-          three counters each, every output bit asserted. Two keys matter: one key cannot distinguish a
-          working key input from a constant left baked into the circuit.
-        </p>
-      </div>
+
+
     </div>
 
-    <footer>
-      Built with MineRTL (Verilog → redstone) and run on MCHPRS with Redpiler.
-      The secret shown by default is the RFC 4226 test key — at counter 0 the wall reads 755224.
-    </footer>
+    <section class="footnotes" id="footnotes" aria-label="Notes">
+      <ol>
+        <li id="fn-harrison">
+          <strong>"All Things Must Pass"</strong>, George Harrison, 1970.
+          <a href="https://www.youtube.com/watch?v=QWV4pFV5nX4" target="_blank" rel="noopener noreferrer">
+            youtube.com/watch?v=QWV4pFV5nX4</a>
+          <a class="fnback" href="#fnref-harrison" aria-label="Back to text">&#8617;</a>
+        </li>
+        <li id="fn-minertl">
+          <strong>MineRTL</strong> is the Verilog-to-redstone compiler this build is made with: it takes
+          a circuit described in Verilog, designs the redstone for it, lays it out in 3D and wires it,
+          and hands back a schematic. It is the reason nothing here was placed by hand.
+          <a href="https://github.com/saucefishman/MineRTL" target="_blank" rel="noopener noreferrer">
+            github.com/saucefishman/MineRTL</a>
+          <a class="fnback" href="#fnref-minertl" aria-label="Back to text">&#8617;</a>
+        </li>
+      </ol>
+    </section>
+
+
   </div>
 
   <script>
