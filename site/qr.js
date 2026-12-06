@@ -1,11 +1,16 @@
 /* Reading a TOTP secret from a QR code.
  *
- * Decoding uses the browser's built-in BarcodeDetector. There is no library
- * here because the page ships no third-party scripts, and a from-scratch QR
- * decoder (finder patterns, perspective unwarp, Reed-Solomon) is a lot of
- * code to get subtly wrong. BarcodeDetector is in Chrome, Edge and Android
- * browsers; Firefox and Safari do not have it, and those users get the
- * otpauth:// paste path instead, which needs no decoding at all.
+ * Two decoders, in order of preference:
+ *
+ *   1. BarcodeDetector, the browser's own. Native and fast, but it only
+ *      exists where the OS provides a barcode backend: Android, macOS and
+ *      ChromeOS. Chrome on Windows and Linux has never shipped it, and
+ *      neither has Firefox or Safari.
+ *   2. jsQR, vendored under vendor/. Pure JavaScript, works everywhere, and
+ *      loaded lazily so phone users who have the native API never fetch it.
+ *
+ * It is vendored rather than pulled from a CDN because the published page runs
+ * under a CSP that blocks external script hosts; a same-origin copy is fine.
  *
  * Nothing leaves the machine: the camera frames are read into a canvas in the
  * page and discarded, and the secret is handled exactly like a typed one.
@@ -14,6 +19,50 @@
 
 export function detectorAvailable() {
   return typeof window !== "undefined" && "BarcodeDetector" in window;
+}
+
+/* jsQR is a UMD bundle, so it is injected as a script rather than imported,
+   and only the first time something actually needs to decode. */
+let jsqrPromise = null;
+function loadJsQR() {
+  if (window.jsQR) return Promise.resolve(window.jsQR);
+  if (jsqrPromise) return jsqrPromise;
+  jsqrPromise = new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = "./vendor/jsQR.js";
+    el.onload = () => window.jsQR
+      ? resolve(window.jsQR)
+      : reject(new Error("the QR decoder loaded but exposed nothing"));
+    el.onerror = () => reject(new Error("the QR decoder could not be loaded"));
+    document.head.appendChild(el);
+  });
+  return jsqrPromise;
+}
+
+/** True when either decoder can be used — which is everywhere, now. */
+export function canDecode() {
+  return typeof window !== "undefined" && typeof document !== "undefined";
+}
+
+const scratch = { canvas: null, ctx: null };
+function framePixels(source, width, height) {
+  if (!scratch.canvas) {
+    scratch.canvas = document.createElement("canvas");
+    scratch.ctx = scratch.canvas.getContext("2d", { willReadFrequently: true });
+  }
+  scratch.canvas.width = width;
+  scratch.canvas.height = height;
+  scratch.ctx.drawImage(source, 0, 0, width, height);
+  return scratch.ctx.getImageData(0, 0, width, height);
+}
+
+async function decodeWithJsQR(source, width, height) {
+  const jsQR = await loadJsQR();
+  const px = framePixels(source, width, height);
+  // "attemptBoth" also tries the inverted image, which catches codes printed
+  // light-on-dark — common in dark-mode screenshots.
+  const found = jsQR(px.data, px.width, px.height, { inversionAttempts: "attemptBoth" });
+  return found ? found.data : null;
 }
 
 async function makeDetector() {
@@ -26,11 +75,17 @@ async function makeDetector() {
 
 /** Decode the first QR code in an image file or blob. */
 export async function scanImage(fileOrBlob) {
-  const detector = await makeDetector();
   const bitmap = await createImageBitmap(fileOrBlob);
   try {
-    const found = await detector.detect(bitmap);
-    return found.length ? found[0].rawValue : null;
+    if (detectorAvailable()) {
+      try {
+        const found = await (await makeDetector()).detect(bitmap);
+        if (found.length) return found[0].rawValue;
+      } catch {
+        // fall through to jsQR rather than failing on a flaky native path
+      }
+    }
+    return await decodeWithJsQR(bitmap, bitmap.width, bitmap.height);
   } finally {
     bitmap.close?.();
   }
@@ -41,7 +96,8 @@ export async function scanImage(fileOrBlob) {
  * Returns { stop() } plus resolves onResult with the decoded text.
  */
 export async function scanCamera(video, onResult, onError) {
-  const detector = await makeDetector();
+  const detector = detectorAvailable() ? await makeDetector().catch(() => null) : null;
+  if (!detector) await loadJsQR();          // fail before the camera light comes on
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { facingMode: "environment", width: { ideal: 1280 } },
     audio: false,
@@ -60,9 +116,14 @@ export async function scanCamera(video, onResult, onError) {
   (async function loop() {
     while (!stopped) {
       try {
-        const found = await detector.detect(video);
-        if (found.length) {
-          const value = found[0].rawValue;
+        let value = null;
+        if (detector) {
+          const found = await detector.detect(video);
+          if (found.length) value = found[0].rawValue;
+        } else if (video.videoWidth) {
+          value = await decodeWithJsQR(video, video.videoWidth, video.videoHeight);
+        }
+        if (value) {
           stop();
           onResult(value);
           return;

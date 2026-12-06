@@ -1193,10 +1193,11 @@
     }
 
     /* ---------- reading a secret from a QR code ----------
-   Decoding uses the browser's own BarcodeDetector (Chrome, Edge, Android);
-   there is no library because the page ships no third-party scripts. Firefox
-   and Safari have no detector, so those buttons say so and the otpauth://
-   paste path — which needs no decoding — stays available everywhere.
+   Two decoders: the browser's own BarcodeDetector where the OS provides one
+   (Android, macOS, ChromeOS), and the vendored jsQR everywhere else, which is
+   most desktops — Chrome on Windows and Linux has never shipped the native
+   API. jsQR is fetched lazily, so phones that have the native path never pay
+   for it. Pasting an otpauth:// link needs no decoder at all.
    Camera frames never leave the page. */
 (async () => {
   const qr = await import("./qr.js");
@@ -1209,11 +1210,15 @@
   const out = el("scanned");
   let active = null;
 
-  const available = qr.detectorAvailable();
+  // Decoding works everywhere now: the browser's own BarcodeDetector where it
+  // exists, and the vendored jsQR otherwise. BarcodeDetector only ships where
+  // the OS has a barcode backend — Android, macOS, ChromeOS — so on Windows
+  // and Linux the fallback is what actually does the work.
+  const available = qr.canDecode();
   if (!available) {
     scanBtn.disabled = true;
     pickBtn.disabled = true;
-    note.textContent = "this browser cannot decode QR codes — paste the otpauth:// link instead";
+    note.textContent = "paste the otpauth:// link into the field instead";
   }
 
   function show(msg, warn) {
