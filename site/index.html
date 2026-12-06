@@ -400,6 +400,102 @@
       align-items: center;
     }
 
+    .overlay-readout {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      padding: 6px 10px;
+      border-radius: var(--r-control);
+      background: rgba(12, 11, 10, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      backdrop-filter: blur(6px);
+      color: #a3a19c;
+      /* the cycle number changes every frame, so it must not reflow the box */
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+
+    @media (max-width: 640px) {
+      .overlay-readout { left: 8px; top: 8px; padding: 4px 8px; }
+    }
+
+    .overlay-views {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px;
+      border-radius: var(--r-control);
+      background: rgba(12, 11, 10, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      backdrop-filter: blur(6px);
+    }
+
+    .iconbtn {
+      width: 32px;
+      height: 30px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      color: #a3a19c;
+    }
+
+    .iconbtn svg { width: 18px; height: 18px; display: block; }
+    .iconbtn:hover { color: #ededeb; background: rgba(255, 255, 255, 0.08); opacity: 1; }
+    .iconbtn:focus-visible { outline: 2px solid var(--lamp-on); outline-offset: 1px; }
+
+    @media (max-width: 640px) {
+      .overlay-views { right: 8px; bottom: 8px; padding: 4px; }
+      .iconbtn { width: 30px; height: 28px; }
+    }
+
+    .overlay-controls {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: var(--r-control);
+      /* its own dark chrome: the viewport behind it is a lit object, not a
+         page surface, so the panel tokens would read wrong here */
+      background: rgba(12, 11, 10, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      backdrop-filter: blur(6px);
+    }
+
+    .overlay-controls button {
+      height: 30px;
+      min-width: 66px;
+      padding: 0 14px;
+      font-size: 13px;
+      background: #ededeb;
+      color: #171716;
+      border-color: transparent;
+    }
+
+    .overlay-controls .speedwrap {
+      gap: 8px;
+      color: #a3a19c;
+    }
+
+    .overlay-controls input[type="range"] {
+      width: 84px;
+    }
+
+    @media (max-width: 640px) {
+      .overlay-controls { left: 8px; bottom: 8px; gap: 8px; padding: 6px 8px; }
+      .overlay-controls input[type="range"] { width: 64px; }
+      .overlay-controls .speedwrap span { display: none; }
+    }
+
     .views button {
       height: 32px;
       padding: 0 12px;
@@ -679,25 +775,32 @@
         <h2>The machine</h2>
         <span class="meta" id="viewer-stats">loading</span>
       </div>
-      <div class="viewer">
+<div class="viewer">
         <canvas id="viewer-canvas"></canvas>
         <div class="viewer-fallback" id="viewer-fallback">Loading the build…</div>
-      </div>
-      <div class="views">
-        <button type="button" id="run-btn">Run a code</button>
-        <button type="button" class="secondary" id="step-btn">Step</button>
-        <button type="button" class="secondary" id="reset-btn">Reset</button>
-        <label class="speedwrap">speed
-          <input type="range" id="speed" min="1" max="60" value="12">
-          <span class="meta" id="speed-label">12 cycles/s</span>
-        </label>
-        <span class="meta" id="sim-state">idle</span>
-      </div>
-      <div class="views">
-        <button type="button" class="secondary" data-view="iso">Whole build</button>
-        <button type="button" class="secondary" data-view="wall">The lamp wall</button>
-        <button type="button" class="secondary" data-view="top">From above</button>
-        <span class="meta">drag to turn · scroll to zoom · shift-drag to pan</span>
+        <div class="overlay-readout meta" id="sim-state">idle</div>
+        <div class="overlay-controls">
+          <button type="button" id="run-btn">Start</button>
+          <label class="speedwrap">
+            <input type="range" id="speed" min="1" max="60" value="12" aria-label="cycles per second">
+            <span class="meta" id="speed-label">12 cycles/s</span>
+          </label>
+          <button type="button" class="secondary" id="reset-btn">Reset</button>
+        </div>
+        <div class="overlay-views">
+          <button type="button" class="iconbtn" data-view="iso" title="Whole build" aria-label="Whole build">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M12 2.5V12m0 0 8.5-5M12 12l-8.5-5M12 12v9.5"/></svg>
+          </button>
+          <button type="button" class="iconbtn" data-view="wall" title="The lamp wall" aria-label="The lamp wall">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="1.5"/><path d="M8.8 5.5v13M15.2 5.5v13M2.5 12h19"/></svg>
+          </button>
+          <button type="button" class="iconbtn" data-view="top" title="From above" aria-label="From above">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v7m0 0 3-3m-3 3-3-3"/><rect x="3.5" y="12.5" width="17" height="9" rx="1.5"/></svg>
+          </button>
+        </div>
       </div>
       <div class="legend">
         <span><i style="background:#722926"></i> redstone wire</span>
@@ -1441,7 +1544,7 @@ el("secret").addEventListener("input", render);
           acc -= steps;
           while (steps-- > 0) {
             sim.step();
-            if (sim.getPort("done")) { playing = false; el("run-btn").textContent = "Run a code"; break; }
+            if (sim.getPort("done")) { playing = false; el("run-btn").textContent = "Start"; break; }
           }
           paint();
         } else {
@@ -1452,21 +1555,20 @@ el("secret").addEventListener("input", render);
       requestAnimationFrame(tick);
 
       el("run-btn").addEventListener("click", () => {
-        if (playing) { playing = false; el("run-btn").textContent = "Resume"; return; }
+        if (playing) {                       // Stop: hold where it is
+          playing = false;
+          el("run-btn").textContent = "Start";
+          return;
+        }
+        // Start: begin a fresh code, or carry on from a paused one
         if (!sim.cycles || sim.getPort("done")) arm();
         playing = true;
-        el("run-btn").textContent = "Pause";
+        el("run-btn").textContent = "Stop";
         viewer.view("iso");
-      });
-      el("step-btn").addEventListener("click", () => {
-        playing = false;
-        el("run-btn").textContent = "Resume";
-        if (!sim.cycles) arm(); else sim.step();
-        paint();
       });
       el("reset-btn").addEventListener("click", () => {
         playing = false;
-        el("run-btn").textContent = "Run a code";
+        el("run-btn").textContent = "Start";
         arm();
       });
       speedEl.addEventListener("input", () => {
