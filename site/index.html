@@ -244,20 +244,47 @@
     }
 
     /* ---- scanning ---- */
-.scanrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.scanstage[hidden], .scanned[hidden] { display: none; }
-.scanstage { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.scanstage video {
-  width: 100%; max-width: 420px; border-radius: var(--r-inner);
-  background: var(--lamp-plate); border: 1px solid var(--line);
-}
-.scanned {
-  font-family: var(--f-mono); font-size: 12px; color: var(--ink-2);
-  display: flex; flex-wrap: wrap; gap: 4px 16px;
-}
-.scanned.warn { color: var(--accent); }
+    .scanrow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
 
-/* ---- the lamp wall: the one bright element ---- */
+    .scanstage[hidden],
+    .scanned[hidden] {
+      display: none;
+    }
+
+    .scanstage {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: flex-start;
+    }
+
+    .scanstage video {
+      width: 100%;
+      max-width: 420px;
+      border-radius: var(--r-inner);
+      background: var(--lamp-plate);
+      border: 1px solid var(--line);
+    }
+
+    .scanned {
+      font-family: var(--f-mono);
+      font-size: 12px;
+      color: var(--ink-2);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+    }
+
+    .scanned.warn {
+      color: var(--accent);
+    }
+
+    /* ---- the lamp wall: the one bright element ---- */
     .wall-panel {
       gap: 16px;
     }
@@ -416,7 +443,11 @@
     }
 
     @media (max-width: 640px) {
-      .overlay-readout { left: 8px; top: 8px; padding: 4px 8px; }
+      .overlay-readout {
+        left: 8px;
+        top: 8px;
+        padding: 4px 8px;
+      }
     }
 
     .overlay-views {
@@ -446,13 +477,34 @@
       color: #a3a19c;
     }
 
-    .iconbtn svg { width: 18px; height: 18px; display: block; }
-    .iconbtn:hover { color: #ededeb; background: rgba(255, 255, 255, 0.08); opacity: 1; }
-    .iconbtn:focus-visible { outline: 2px solid var(--lamp-on); outline-offset: 1px; }
+    .iconbtn svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+    }
+
+    .iconbtn:hover {
+      color: #ededeb;
+      background: rgba(255, 255, 255, 0.08);
+      opacity: 1;
+    }
+
+    .iconbtn:focus-visible {
+      outline: 2px solid var(--lamp-on);
+      outline-offset: 1px;
+    }
 
     @media (max-width: 640px) {
-      .overlay-views { right: 8px; bottom: 8px; padding: 4px; }
-      .iconbtn { width: 30px; height: 28px; }
+      .overlay-views {
+        right: 8px;
+        bottom: 8px;
+        padding: 4px;
+      }
+
+      .iconbtn {
+        width: 30px;
+        height: 28px;
+      }
     }
 
     .overlay-controls {
@@ -491,9 +543,20 @@
     }
 
     @media (max-width: 640px) {
-      .overlay-controls { left: 8px; bottom: 8px; gap: 8px; padding: 6px 8px; }
-      .overlay-controls input[type="range"] { width: 64px; }
-      .overlay-controls .speedwrap span { display: none; }
+      .overlay-controls {
+        left: 8px;
+        bottom: 8px;
+        gap: 8px;
+        padding: 6px 8px;
+      }
+
+      .overlay-controls input[type="range"] {
+        width: 64px;
+      }
+
+      .overlay-controls .speedwrap span {
+        display: none;
+      }
     }
 
     .views button {
@@ -536,6 +599,57 @@
       height: 9px;
       border-radius: 2px;
       display: inline-block;
+    }
+
+    .prose {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 68ch;
+      color: var(--ink-2);
+    }
+
+    .prose strong {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .formula {
+      font-family: var(--f-mono);
+      font-size: 13px;
+      line-height: 1.9;
+    }
+
+    .diagram {
+      margin: 0;
+      padding: 20px 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--r-inner);
+      overflow-x: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .diagram pre.mermaid {
+      margin: 0;
+      font-family: var(--f-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      /* the source only shows if neither renderer got to it */
+      white-space: pre;
+    }
+
+    .diagram svg {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .diagram figcaption {
+      text-align: center;
+      max-width: 60ch;
     }
 
     /* ---- tables ---- */
@@ -775,7 +889,7 @@
         <h2>The machine</h2>
         <span class="meta" id="viewer-stats">loading</span>
       </div>
-<div class="viewer">
+      <div class="viewer">
         <canvas id="viewer-canvas"></canvas>
         <div class="viewer-fallback" id="viewer-fallback">Loading the build…</div>
         <div class="overlay-readout meta" id="sim-state">idle</div>
@@ -789,16 +903,25 @@
         </div>
         <div class="overlay-views">
           <button type="button" class="iconbtn" data-view="iso" title="Whole build" aria-label="Whole build">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M12 2.5V12m0 0 8.5-5M12 12l-8.5-5M12 12v9.5"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z" />
+              <path d="M12 2.5V12m0 0 8.5-5M12 12l-8.5-5M12 12v9.5" />
+            </svg>
           </button>
           <button type="button" class="iconbtn" data-view="wall" title="The lamp wall" aria-label="The lamp wall">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="1.5"/><path d="M8.8 5.5v13M15.2 5.5v13M2.5 12h19"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="5.5" width="19" height="13" rx="1.5" />
+              <path d="M8.8 5.5v13M15.2 5.5v13M2.5 12h19" />
+            </svg>
           </button>
           <button type="button" class="iconbtn" data-view="top" title="From above" aria-label="From above">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5v7m0 0 3-3m-3 3-3-3"/><rect x="3.5" y="12.5" width="17" height="9" rx="1.5"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.5v7m0 0 3-3m-3 3-3-3" />
+              <rect x="3.5" y="12.5" width="17" height="9" rx="1.5" />
+            </svg>
           </button>
         </div>
       </div>
@@ -810,64 +933,107 @@
         <span><i style="background:#e8972c"></i> lit lamp</span>
       </div>
       <p class="hint">
-        The real build is 1,363,049 blocks in a 256 × 260 × 634 box. The bulk here is downsampled four
-        times and surface-culled so it will draw on a laptop; the lamp wall is every real lamp, lit from
-        the code above. Each segment on the wall is a 3 × 3 tile of lamps rather than a bar, so the digits
-        are blockier here than in the readout — this is the shape a player actually sees.
-        Press run and the page simulates the real netlist, all 9,819 cells, lighting each gate where it
-        actually sits. One frame is one clock cycle: the machine needs 1,302 redstone ticks to carry a
-        signal across a single cycle, and nothing records the state in between, so this is the state at
-        each clock edge rather than a recording of dust flickering.
-      </p>
-    </section>
-
-    <section class="panel viewer-panel">
-      <div class="panel-head">
-        <h2>The display, block by block</h2>
-        <span class="meta" id="detail-stats">loading</span>
-      </div>
-      <div class="viewer">
-        <canvas id="detail-canvas"></canvas>
-        <div class="viewer-fallback" id="detail-fallback">Loading the blocks…</div>
-      </div>
-      <div class="views">
-        <button type="button" class="secondary" data-detail="iso">Angled</button>
-        <button type="button" class="secondary" data-detail="front">Face on</button>
-        <button type="button" class="secondary" data-detail="behind">From behind</button>
-        <span class="meta">drag to turn · scroll to zoom · shift-drag to pan</span>
-      </div>
-      <p class="hint">
-        The wall and the logic feeding it at 1:1 — every block is the real block, with the shape and
-        facing its blockstate says it has: repeaters as two-pixel slabs, dust flat on the floor, torches
-        as posts. The textures are drawn in code rather than taken from the game, so they read as the
-        right block without shipping anyone else's art.
+        Almost every block of the real build is here: 1,363,049 of them in a 256 × 260 × 634 box, drawn at 1:1.
+        <br>
+        <br>
+        The output lamp wall is every real lamp, lit from the code above, and each segment is a 3 × 3 tile of lamps
+        rather than a bar, so the digits read blockier here than in the
+        readout: that is the shape a player actually sees.
+        <br>
+        <br>
+        The page simulates all 9,819 cells in a real netlist. One frame is one clock cycle.
+        <br>
+        <br>
+        The machine needs 1,302 redstone ticks to carry a signal across a single cycle, and nothing
+        records the state in between, so this is the state at each clock edge rather than a recording of
+        dust flickering.
       </p>
     </section>
 
     <section class="panel">
       <div class="panel-head">
-        <h2>Your key, as the circuit takes it</h2>
-        <span class="meta">10 words · 320 levers</span>
+        <h2>How does it work?</h2>
       </div>
-      <p style="color:var(--ink-2); max-width:62ch">
-        The key never enters the circuit as a key. It enters as two precomputed SHA-1 states —
-        <code>S_in = compress(IV, key ⊕ ipad)</code> and <code>S_out = compress(IV, key ⊕ opad)</code> —
-        which is why one build serves any secret, and why a code costs two compressions instead of four.
-      </p>
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Port</th>
-              <th>Value</th>
-              <th>Port</th>
-              <th>Value</th>
-            </tr>
-          </thead>
-          <tbody id="words-body"></tbody>
-        </table>
+      <div class="prose">
+        <p>
+          HMAC starts by XOR-ing the key with two fixed pads
+          and hashing each result, and because the key never changes between codes, those two hashes
+          never change either. So they are computed once, here in the page, and what the circuit receives
+          is the pair of finished SHA-1 states:
+        </p>
+        <p class="formula">
+          <code>S_in = compress(IV, key ⊕ ipad)</code><br>
+          <code>S_out = compress(IV, key ⊕ opad)</code>
+        </p>
+        <p>
+          Ten 32-bit words represent the key in the circuit. SHA-1 works on a 160-bit internal state held in five 32-bit
+          registers, conventionally <strong>a b c d e</strong>. Every block (machine, not Minecraft block) you feed it
+          transforms those five numbers. HMAC runs SHA-1 twice: an inner hash and an outer one, so there are two such
+          states: S_in (5 words) and S_out (5 words) is 10 words total.
+        </p>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Port</th>
+                <th>Value</th>
+                <th>Port</th>
+                <th>Value</th>
+              </tr>
+            </thead>
+            <tbody id="words-body"></tbody>
+          </table>
+        </div>
+
+        <p>
+          A compression is a group of rounds. A 64 byte chunk takes 80 rounds of mixing usually. To generate the first 6
+          digits, we have to do 4 compressions (where 4 compressions = 320 rounds). Two of these operate
+          primarily on the key, therefore, we calculate those here in the browser to reduce the work that our redstone
+          circuit has to do.
+        </p>
+
       </div>
+
+      <figure class="diagram">
+        <pre class="mermaid">
+flowchart TB
+  subgraph browser["Computed in your browser"]
+    direction TB
+    SEC["Secret, Base32"] --> KEY["Key bytes"]
+    KEY --> IP["key XOR ipad"]
+    KEY --> OP["key XOR opad"]
+    IP --> SIN["S_in, five words"]
+    OP --> SOUT["S_out, five words"]
+    CLK["Wall clock"] --> CTR["counter = floor(unix / 30)"]
+  end
+
+  SIN --> LEVK["320 key levers"]
+  SOUT --> LEVK
+  CTR --> LEVC["32 counter levers"]
+
+  subgraph world["Computed in redstone"]
+    direction TB
+    PASS1["Inner pass: 80 rounds from S_in"]
+    H["H0..H4"]
+    PASS2["Outer pass: 80 rounds from S_out"]
+    DIG["160-bit digest"]
+    TRUNC["Truncate, then mod 10^6"]
+    WALL["Six digits on the lamp wall"]
+    PASS1 --> H --> PASS2 --> DIG --> TRUNC --> WALL
+  end
+
+  LEVK --> PASS1
+  LEVC --> PASS1
+  LEVK --> PASS2
+        </pre>
+        <figcaption class="hint">
+          The two passes are the same 80-round engine run twice, which is why the machine is 9,819 cells
+          rather than twice that.
+        </figcaption>
+      </figure>
     </section>
+
 
     <section class="panel">
       <div class="panel-head">
@@ -1243,7 +1409,6 @@
       showCode(wallDigits, code);
       const segs = wallSegments(code);
       if (viewer && viewer.ok) viewer.setSegments(segs);
-      if (detail && detail.ok) detail.setSegments(segs);
       el("meta-code").textContent = String(code).padStart(6, "0");
       el("meta-counter").textContent = counter.toLocaleString("en-US");
 
@@ -1302,156 +1467,216 @@
    API. jsQR is fetched lazily, so phones that have the native path never pay
    for it. Pasting an otpauth:// link needs no decoder at all.
    Camera frames never leave the page. */
-(async () => {
-  const qr = await import("./qr.js");
-  const scanBtn = el("scan-btn");
-  const pickBtn = el("pick-btn");
-  const fileInput = el("qr-file");
-  const stage = el("scan-stage");
-  const video = el("scan-video");
-  const note = el("scan-note");
-  const out = el("scanned");
-  let active = null;
+    (async () => {
+      const qr = await import("./qr.js");
+      const scanBtn = el("scan-btn");
+      const pickBtn = el("pick-btn");
+      const fileInput = el("qr-file");
+      const stage = el("scan-stage");
+      const video = el("scan-video");
+      const note = el("scan-note");
+      const out = el("scanned");
+      let active = null;
 
-  // Decoding works everywhere now: the browser's own BarcodeDetector where it
-  // exists, and the vendored jsQR otherwise. BarcodeDetector only ships where
-  // the OS has a barcode backend — Android, macOS, ChromeOS — so on Windows
-  // and Linux the fallback is what actually does the work.
-  const available = qr.canDecode();
-  if (!available) {
-    scanBtn.disabled = true;
-    pickBtn.disabled = true;
-    note.textContent = "paste the otpauth:// link into the field instead";
-  }
+      // Decoding works everywhere now: the browser's own BarcodeDetector where it
+      // exists, and the vendored jsQR otherwise. BarcodeDetector only ships where
+      // the OS has a barcode backend — Android, macOS, ChromeOS — so on Windows
+      // and Linux the fallback is what actually does the work.
+      const available = qr.canDecode();
+      if (!available) {
+        scanBtn.disabled = true;
+        pickBtn.disabled = true;
+        note.textContent = "paste the otpauth:// link into the field instead";
+      }
 
-  function show(msg, warn) {
-    out.hidden = false;
-    out.textContent = msg;
-    out.classList.toggle("warn", !!warn);
-  }
+      function show(msg, warn) {
+        out.hidden = false;
+        out.textContent = msg;
+        out.classList.toggle("warn", !!warn);
+      }
 
-  /* Accept either a raw Base32 secret or a full otpauth:// URI. */
-  function accept(text) {
-    const entry = qr.parseOtpauth(text);
-    if (!entry) {
-      if (/^[A-Z2-7=\s-]{8,}$/i.test(text.trim())) {
+      /* Accept either a raw Base32 secret or a full otpauth:// URI. */
+      function accept(text) {
+        const entry = qr.parseOtpauth(text);
+        if (!entry) {
+          if (/^[A-Z2-7=\s-]{8,}$/i.test(text.trim())) {
+            el("format").value = "base32";
+            el("secret").value = text.trim().replace(/\s/g, "");
+            render();
+            show("Secret read from the code");
+            return true;
+          }
+          show("That code is not a TOTP secret", true);
+          return false;
+        }
         el("format").value = "base32";
-        el("secret").value = text.trim().replace(/\s/g, "");
+        el("secret").value = entry.secret;
         render();
-        show("Secret read from the code");
+        const who = [entry.issuer, entry.account].filter(Boolean).join(" · ");
+        const reasons = qr.unsupportedReasons(entry);
+        if (reasons.length) {
+          const list = reasons.length > 1
+            ? reasons.slice(0, -1).join(", ") + " and " + reasons[reasons.length - 1]
+            : reasons[0];
+          show(`${who || "Secret"} — the key is loaded, but ${list}. `
+            + "The wall will show a six digit SHA-1 code, which your app will not agree with.", true);
+        } else {
+          show(who ? `${who} — loaded` : "Secret loaded");
+        }
         return true;
       }
-      show("That code is not a TOTP secret", true);
-      return false;
-    }
-    el("format").value = "base32";
-    el("secret").value = entry.secret;
-    render();
-    const who = [entry.issuer, entry.account].filter(Boolean).join(" · ");
-    const reasons = qr.unsupportedReasons(entry);
-    if (reasons.length) {
-      const list = reasons.length > 1
-        ? reasons.slice(0, -1).join(", ") + " and " + reasons[reasons.length - 1]
-        : reasons[0];
-      show(`${who || "Secret"} — the key is loaded, but ${list}. `
-           + "The wall will show a six digit SHA-1 code, which your app will not agree with.", true);
-    } else {
-      show(who ? `${who} — loaded` : "Secret loaded");
-    }
-    return true;
-  }
 
-  // Pasting an otpauth:// link straight into the field should just work.
-  el("secret").addEventListener("paste", (e) => {
-    const text = e.clipboardData?.getData("text") || "";
-    if (/^otpauth:\/\//i.test(text.trim())) {
-      e.preventDefault();
-      accept(text);
-    }
-  });
+      // Pasting an otpauth:// link straight into the field should just work.
+      el("secret").addEventListener("paste", (e) => {
+        const text = e.clipboardData?.getData("text") || "";
+        if (/^otpauth:\/\//i.test(text.trim())) {
+          e.preventDefault();
+          accept(text);
+        }
+      });
 
-  scanBtn.addEventListener("click", async () => {
-    if (active) { active.stop(); active = null; stage.hidden = true; scanBtn.textContent = "Scan a QR code"; return; }
-    stage.hidden = false;
-    scanBtn.textContent = "Cancel";
-    show("Point the camera at the QR code");
-    try {
-      active = await qr.scanCamera(video, (text) => {
+      scanBtn.addEventListener("click", async () => {
+        if (active) { active.stop(); active = null; stage.hidden = true; scanBtn.textContent = "Scan a QR code"; return; }
+        stage.hidden = false;
+        scanBtn.textContent = "Cancel";
+        show("Point the camera at the QR code");
+        try {
+          active = await qr.scanCamera(video, (text) => {
+            stage.hidden = true;
+            scanBtn.textContent = "Scan a QR code";
+            active = null;
+            accept(text);
+          }, () => { });
+        } catch (err) {
+          stage.hidden = true;
+          scanBtn.textContent = "Scan a QR code";
+          const why = err && /NotAllowed|Permission/i.test(err.name + err.message)
+            ? "camera access was refused"
+            : (err?.message || "the camera could not start");
+          show(`Could not scan: ${why}. You can use an image instead, or paste the otpauth:// link.`, true);
+        }
+      });
+      el("scan-cancel").addEventListener("click", () => {
+        if (active) { active.stop(); active = null; }
         stage.hidden = true;
         scanBtn.textContent = "Scan a QR code";
-        active = null;
-        accept(text);
-      }, () => {});
-    } catch (err) {
-      stage.hidden = true;
-      scanBtn.textContent = "Scan a QR code";
-      const why = err && /NotAllowed|Permission/i.test(err.name + err.message)
-        ? "camera access was refused"
-        : (err?.message || "the camera could not start");
-      show(`Could not scan: ${why}. You can use an image instead, or paste the otpauth:// link.`, true);
-    }
-  });
-  el("scan-cancel").addEventListener("click", () => {
-    if (active) { active.stop(); active = null; }
-    stage.hidden = true;
-    scanBtn.textContent = "Scan a QR code";
-  });
+      });
 
-  pickBtn.addEventListener("click", () => fileInput.click());
-  fileInput.addEventListener("change", async () => {
-    const file = fileInput.files?.[0];
-    if (!file) return;
-    try {
-      const text = await qr.scanImage(file);
-      if (text) accept(text);
-      else show("No QR code found in that image", true);
-    } catch (err) {
-      show(`Could not read that image: ${err.message}`, true);
-    }
-    fileInput.value = "";
-  });
+      pickBtn.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", async () => {
+        const file = fileInput.files?.[0];
+        if (!file) return;
+        try {
+          const text = await qr.scanImage(file);
+          if (text) accept(text);
+          else show("No QR code found in that image", true);
+        } catch (err) {
+          show(`Could not read that image: ${err.message}`, true);
+        }
+        fileInput.value = "";
+      });
 
-  // Pasting a screenshot of the code works too.
-  window.addEventListener("paste", async (e) => {
-    const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
-    if (!item || !available) return;
-    const text = await qr.scanImage(item.getAsFile()).catch(() => null);
-    if (text) accept(text);
-    else show("No QR code found in the pasted image", true);
-  });
-})();
+      // Pasting a screenshot of the code works too.
+      window.addEventListener("paste", async (e) => {
+        const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
+        if (!item || !available) return;
+        const text = await qr.scanImage(item.getAsFile()).catch(() => null);
+        if (text) accept(text);
+        else show("No QR code found in the pasted image", true);
+      });
+    })();
 
-el("secret").addEventListener("input", render);
+    /* ---------- the workflow diagram ----------
+   Published as an Artifact, the host renders <pre class="mermaid"> itself and
+   this does nothing. Served anywhere else — localhost, GitHub Pages — there is
+   no renderer and no CDN to reach for, so the vendored bundle under vendor/
+   does the work. It is 5.8MB, which is why it is fetched lazily and only when
+   the native path demonstrably did not fire. */
+    (() => {
+      const fig = document.querySelector(".diagram pre.mermaid");
+      if (!fig) return;
+      const source = fig.textContent;
+      const rendered = () => fig.querySelector("svg") || fig.dataset.processed === "true"
+        || fig.nextElementSibling?.tagName === "SVG";
+
+      /* Mermaid computes concrete colours, so the page's tokens have to be read
+         out and handed over rather than referenced. */
+      const tokens = () => {
+        const css = getComputedStyle(document.documentElement);
+        const v = (n, fallback) => (css.getPropertyValue(n) || fallback).trim();
+        const ink = v("--ink", "#171716");
+        const line = v("--ink-3", "#73716d");
+        return {
+          background: "transparent",
+          primaryColor: v("--surface", "#ffffff"),
+          primaryTextColor: ink,
+          primaryBorderColor: line,
+          lineColor: line,
+          secondaryColor: v("--surface-2", "#f4f4f3"),
+          tertiaryColor: v("--surface-2", "#f4f4f3"),
+          clusterBkg: "transparent",
+          clusterBorder: line,
+          fontFamily: v("--f-body", "sans-serif"),
+          fontSize: "13px",
+        };
+      };
+
+      let loading = null;
+      function loadVendored() {
+        if (window.mermaid) return Promise.resolve(window.mermaid);
+        if (loading) return loading;
+        loading = new Promise((resolve, reject) => {
+          const el = document.createElement("script");
+          el.src = "./vendor/mermaid.min.js";
+          el.onload = () => resolve(window.mermaid);
+          el.onerror = () => reject(new Error("the diagram renderer could not be loaded"));
+          document.head.appendChild(el);
+        });
+        return loading;
+      }
+
+      async function drawOurselves() {
+        try {
+          const mermaid = await loadVendored();
+          mermaid.initialize({
+            startOnLoad: false, securityLevel: "strict",
+            theme: "base", themeVariables: tokens(),
+            // htmlLabels off: strict mode strips <br/> out of HTML labels, so
+            // "Inner pass80 rounds" runs together. SVG tspans honour them.
+            flowchart: { htmlLabels: false, useMaxWidth: true, padding: 12 }
+          });
+          const { svg } = await mermaid.render("workflow-diagram", source);
+          fig.innerHTML = svg;
+          fig.dataset.processed = "true";
+        } catch (err) {
+          fig.textContent = source;         // leave the source readable
+          const note = document.createElement("div");
+          note.className = "hint bad";
+          note.textContent = `The diagram could not be drawn: ${err.message}`;
+          fig.after(note);
+        }
+      }
+
+      // Give the host a moment to claim it; only step in if it clearly did not.
+      const observer = new MutationObserver(() => { if (rendered()) observer.disconnect(); });
+      observer.observe(fig, { childList: true, subtree: true, attributes: true });
+      setTimeout(() => {
+        observer.disconnect();
+        if (!rendered()) drawOurselves();
+      }, 700);
+
+      // Re-draw on a theme flip so the diagram keeps matching the page.
+      window.matchMedia?.("(prefers-color-scheme: dark)")
+        .addEventListener?.("change", () => { if (window.mermaid) drawOurselves(); });
+    })();
+
+    el("secret").addEventListener("input", render);
     el("format").addEventListener("change", render);
     el("counter-mode").addEventListener("change", render);
     el("copy-btn").addEventListener("click", () => latest.ok && copy(latest.commands));
     el("copy-words-btn").addEventListener("click", () => latest.ok && copy(latest.words));
 
     let viewer = null;
-    let detail = null;
-    (async () => {
-      const canvas = el("detail-canvas");
-      const fallback = el("detail-fallback");
-      try {
-        const { mountDetailViewer } = await import("./detail.js");
-        const d = await mountDetailViewer(canvas, {
-          url: "./region.json",
-          background: [0.106, 0.102, 0.098],
-        });
-        if (!d.ok) throw new Error(d.reason);
-        detail = d;
-        fallback.hidden = true;
-        el("detail-stats").textContent =
-          `${d.stats.blocks.toLocaleString("en-US")} blocks · ${d.stats.box.join(" × ")}`;
-        for (const b of document.querySelectorAll("[data-detail]")) {
-          b.addEventListener("click", () => d.view(b.dataset.detail));
-        }
-        render();
-      } catch (err) {
-        fallback.textContent = `The block view could not start: ${err.message}`;
-        el("detail-stats").textContent = "unavailable";
-      }
-    })();
 
     (async () => {
       const canvas = el("viewer-canvas");
@@ -1505,7 +1730,6 @@ el("secret").addEventListener("input", render);
           for (let bit = 0; bit < 7; bit++) segOn[`seg${col}[${bit}]`] = !((v >> bit) & 1);
         }
         viewer.setSegments(segOn);
-        if (detail && detail.ok) detail.setSegments(segOn);
         const done = sim.getPort("done");
         const live = sim.getPort("code");
         stateEl.textContent = done
